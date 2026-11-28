@@ -906,7 +906,7 @@ VIEWS.today = () => {
 
   let chg = '';
   if (w && wk && wk.date !== w.date) { const c = round(num(w.lbs) - num(wk.lbs), 1); chg = `<div class="note">${c > 0 ? '+' : ''}${c} lb vs ${fmtDate(wk.date, {month:'short', day:'numeric'})}</div>`; }
-  h += `<div class="card"><div class="ch"><h3>Weight</h3>${w ? '<span class="pill">Logged</span>' : '<span class="mu">Morning, before eating</span>'}</div>
+  h += `<div class="card"><div class="ch"><h3>Weight</h3>${w ? `<span class="pill">${w.src === 'scale' ? '⚡ From scale' : 'Logged'}</span>` : '<span class="mu">Morning, before eating</span>'}</div>${w && num(w.bf) ? `<div class="note" style="margin:-4px 0 8px">Body fat ${w.bf}% (scale estimate)</div>` : ''}
     <div class="row"><input id="wIn" class="grow" type="number" inputmode="decimal" step="0.1" placeholder="${lw ? round(lw.lbs,1) : 'lbs'}" value="${w ? esc(w.lbs) : ''}"><button class="btn" data-a="saveWeight">${w ? 'Update' : 'Save'}</button></div>${chg}</div>`;
 
   h += `<div class="card tap" data-a="tab" data-v="food"><div class="ch"><h3>Food</h3><span class="mu">${fmt(tot.cal)} / ${fmt(st.calTarget)} cal</span></div>
@@ -988,7 +988,7 @@ VIEWS.lift = () => {
 VIEWS.body = () => {
   const st = settings(), d = S.date, w = S.docs.get('w_'+d), lw = weightOnOrBefore(d), sl = S.docs.get('s_'+d);
   if (S.sqDate !== d) { S.sqDate = d; S.sq = sl ? num(sl.quality) : 0; }
-  let h = `<div class="card"><div class="ch"><h3>Weight</h3>${w ? '<span class="pill">Logged</span>' : ''}</div>
+  let h = `<div class="card"><div class="ch"><h3>Weight</h3>${w ? `<span class="pill">${w.src === 'scale' ? '⚡ From scale' : 'Logged'}</span>` : ''}</div>${w && num(w.bf) ? `<div class="note" style="margin:-4px 0 8px">Body fat ${w.bf}% (scale estimate)</div>` : ''}
     <div class="grid2"><div><label class="f">Weight (lb)</label><input id="bwIn" type="number" inputmode="decimal" step="0.1" placeholder="${lw ? round(lw.lbs,1) : ''}" value="${w ? esc(w.lbs) : ''}"></div>
     <div><label class="f">Waist (in) — optional</label><input id="waistIn" type="number" inputmode="decimal" step="0.25" value="${w && w.waist ? esc(w.waist) : ''}"></div></div>
     <button class="btn full" style="margin-top:10px" data-a="saveBody">${w ? 'Update' : 'Save'} weight</button></div>`;
@@ -1252,6 +1252,7 @@ function insightData(){
   const rate = weeklyRate(ws);
   return {
     today:t,
+    bodyFatFromScale:all('weight').filter(w => num(w.bf)).sort(byDate).slice(-10).map(w => ({date:w.date, bf:w.bf})),
     goals:{inTheirOwnWords:st.myGoals || null, stepsPerDay:num(st.dailySteps) || null, bikeMinutesPerDay:num(st.bikeMin) || null, startWeight:st.startWeight, goalWeight:st.goalWeight, calories:st.calTarget, proteinG:st.proteinTarget, sleepHours:st.sleepTarget, foodsToAvoid:st.avoidFoods || null, perWeek:Object.fromEntries(WEEKLY.filter(([k]) => num(st[k])).map(([k,,l]) => [l, num(st[k])])), strengthGoals:(st.liftGoals || []).map(g => `${g.ex}: ${g.target} ${g.unit === 'day' ? 'reps a day' : g.unit === 'set' ? 'reps in 1 set' : 'lb'}`)},
     thisWeekSoFar:weekCounts(),
     loggingStreakDays:calcStreak(),
@@ -1435,6 +1436,13 @@ MODALS.autoSteps = () => `<div class="sh"><b>⚡ Automatic steps</b><button clas
     <li>Pick a time (try 9:00 PM), <b>Daily</b>, and <b>Run Immediately</b>.</li>
     <li>Choose <b>${SHORTCUT_NAME}</b>.</li>
     <li>Repeat for a couple more times of day if you want it fresher, like noon and 5 PM.</li></ol></div>
+  <div class="asx"><b>4 · Add your Renpho scale (optional)</b><ol>
+    <li>In the <b>Renpho</b> app, open your profile settings and turn on <b>Apple Health</b>, allowing Weight and Body Fat Percentage.</li>
+    <li>Back in your <b>${SHORTCUT_NAME}</b> shortcut, add <b>Find Health Samples</b>: type <b>Weight</b>, filter <b>Start Date · is today</b>, sort <b>Latest First</b>, limit <b>1</b>. Then add <b>Get Details of Health Sample</b> → <b>Value</b>.</li>
+    <li>Do the same again with type <b>Body Fat Percentage</b>.</li>
+    <li>In <b>Get Contents of URL</b>, move it to the bottom, and at the end of the link type <b>&amp;weight=</b> then tap the first <b>Value</b>, then type <b>&amp;bf=</b> and tap the second <b>Value</b>.</li>
+    <li>If your Health app shows weight in kg, also type <b>&amp;unit=kg</b> at the very end.</li></ol>
+    <div class="note">Days you don’t step on the scale are skipped, and typing a weight yourself still works.</div></div>
   <div class="note">After the first run, your steps fill in here on their own and an <b>Update now</b> button appears on the Move card.</div>`;
 const bikeOf = d => ((S.docs.get('d_' + d) || {}).bike || []).reduce((a, m) => a + num(m), 0);
 function moveCard(d){
@@ -2343,8 +2351,8 @@ const A = {
   goToday: () => { S.date = today(); render(); },
   settings: () => openModal('settings'),
   closeModal: () => { if (S.modal === 'workout') finishWo(); else { if (S.modal === 'mealPic') S.mealJob = null; closeModal(); } },
-  saveWeight: () => { const v = num($('#wIn').value); if (v <= 0) return toast('Enter your weight.'); const old = S.docs.get('w_'+S.date) || {}; $('#wIn').blur(); put('w_'+S.date, {...old, kind:'weight', date:S.date, lbs:round(v,1)}); toast('Weight saved'); },
-  saveBody: () => { const v = num($('#bwIn').value); if (v <= 0) return toast('Enter your weight.'); const wa = num($('#waistIn').value); document.activeElement && document.activeElement.blur(); put('w_'+S.date, {kind:'weight', date:S.date, lbs:round(v,1), waist: wa > 0 ? wa : null}); toast('Weight saved'); },
+  saveWeight: () => { const v = num($('#wIn').value); if (v <= 0) return toast('Enter your weight.'); const old = S.docs.get('w_'+S.date) || {}; $('#wIn').blur(); put('w_'+S.date, {...old, kind:'weight', date:S.date, lbs:round(v,1), src:'manual'}); toast('Weight saved'); },
+  saveBody: () => { const v = num($('#bwIn').value); if (v <= 0) return toast('Enter your weight.'); const wa = num($('#waistIn').value); document.activeElement && document.activeElement.blur(); put('w_'+S.date, {...(S.docs.get('w_'+S.date) || {}), kind:'weight', date:S.date, lbs:round(v,1), waist: wa > 0 ? wa : null, src:'manual'}); toast('Weight saved'); },
   water: a => { const d = dayDoc(S.date); d.water = Math.max(0, num(d.water) + (+a.dataset.v)); put('d_'+S.date, d, 700); },
   rate: a => { const d = dayDoc(S.date), k = a.dataset.k, v = +a.dataset.v; d[k] = num(d[k]) === v ? 0 : v; put('d_'+S.date, d); },
   sq: a => { S.sq = +a.dataset.v; document.querySelectorAll('#sqRow .chip').forEach(c => c.classList.toggle('on', +c.dataset.v === S.sq)); },
