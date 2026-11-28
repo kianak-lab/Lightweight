@@ -420,6 +420,9 @@ main > .card:not(.sb):not(.ai):nth-of-type(5n+5){--t:#d9541f}
 .plantpl{border:1.5px solid #e3e7ee;border-radius:14px;padding:12px;margin-top:8px}.plantpl .sm{font-size:13px;color:var(--mu)}
 .mskip{opacity:.75}.skiprow{display:flex;align-items:center;gap:10px;color:var(--mu);font-weight:600;margin-top:6px}
 .mvrow{margin-top:6px}.mvrow+.mvrow{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}.mvh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}.mvh span{font-weight:700;color:var(--mu)}.mvin{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:10px}
+.asx{border:1.5px solid #e3e7ee;border-radius:14px;padding:12px;margin-top:8px}.asx ol{margin:8px 0 0;padding-left:20px}.asx li{margin:6px 0;line-height:1.4}
+.aslink{font-size:12.5px;background:#f4f6f9;border-radius:9px;padding:9px 10px;margin-top:8px;word-break:break-all;-webkit-user-select:all;user-select:all}
+.asok{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;font-size:13.5px;font-weight:650;color:#1a7f8a}.asok a{text-decoration:none;white-space:nowrap;flex:0 0 auto}
 </style>
 </head>
 <body>
@@ -735,7 +738,7 @@ function weightOnOrBefore(d){ const ws = all('weight').filter(w => w.date <= d &
 function datesWithLogs(){
   const s = new Set();
   for (const [, d] of S.docs) {
-    if (!d || !d.date) continue;
+    if (!d || !d.date || d.kind === 'steps') continue;
     if (d.kind === 'daily' && !(d.water || d.steps || d.energy || d.mood || d.notes || d.off || (d.naps || []).length || (d.rec || []).length)) continue;
     if (['weight','food','sleep','workout','daily'].includes(d.kind)) s.add(d.date);
   }
@@ -1379,15 +1382,36 @@ Reply with JSON only: {"name": "short meal name, max 40 characters", "cal": inte
 /* ---------- modals ---------- */
 const MODALS = {};
 /* ---------- daily movement: steps & bike ---------- */
-const stepsOf = d => num((S.docs.get('d_' + d) || {}).steps);
+const autoSteps = d => S.docs.get('steps_' + d);
+const hasAutoSteps = () => all('steps').length > 0;
+const stepsOf = d => { const a = autoSteps(d); return a ? num(a.steps) : num((S.docs.get('d_' + d) || {}).steps); };
+const stepsLink = () => `https://thefloorplanguy.ca/api/lw-steps?u=${encodeURIComponent(slugName(S.myName || ''))}&steps=`;
+const SHORTCUT_NAME = 'Lightweight Steps';
+MODALS.autoSteps = () => `<div class="sh"><b>⚡ Automatic steps</b><button class="btn2" data-a="closeModal">Close</button></div>
+  <div class="note" style="margin-bottom:10px">A one-time, 2-minute setup. Your iPhone already counts your steps; this makes it send the number to Lightweight on its own.</div>
+  <div class="asx"><b>1 · Copy your personal link</b><div class="aslink">${esc(stepsLink())}</div><button class="btn full" style="margin-top:8px" data-a="asCopy">Copy link</button></div>
+  <div class="asx"><b>2 · Make the shortcut</b><ol>
+    <li>Open the <b>Shortcuts</b> app and tap <b>+</b>.</li>
+    <li>Tap the name at the top, choose Rename, and call it <b>${SHORTCUT_NAME}</b>.</li>
+    <li>Add the action <b>Find Health Samples</b>. Set the type to <b>Steps</b>. Tap <b>Add Filter</b> and set it to <b>Start Date · is today</b>.</li>
+    <li>Add the action <b>Calculate Statistics</b>. Set it to <b>Sum</b> of Health Samples.</li>
+    <li>Add the action <b>Get Contents of URL</b>. Paste your link into the URL box, then, right after the <b>=</b> at the end, tap <b>Statistics Result</b> from the bar above the keyboard.</li>
+    <li>Tap ▶ to test it. Allow Health access when it asks, then tap <b>Done</b>.</li></ol></div>
+  <div class="asx"><b>3 · Make it run by itself</b><ol>
+    <li>In Shortcuts, tap <b>Automation</b>, then <b>+</b>, then <b>Time of Day</b>.</li>
+    <li>Pick a time (try 9:00 PM), <b>Daily</b>, and <b>Run Immediately</b>.</li>
+    <li>Choose <b>${SHORTCUT_NAME}</b>.</li>
+    <li>Repeat for a couple more times of day if you want it fresher, like noon and 5 PM.</li></ol></div>
+  <div class="note">After the first run, your steps fill in here on their own and an <b>Update now</b> button appears on the Move card.</div>`;
 const bikeOf = d => ((S.docs.get('d_' + d) || {}).bike || []).reduce((a, m) => a + num(m), 0);
 function moveCard(d){
   const st = settings(), sT = num(st.dailySteps), bT = num(st.bikeMin); if (!sT && !bT) return '';
   const steps = stepsOf(d), bikes = (S.docs.get('d_' + d) || {}).bike || [], bm = bikeOf(d), sick = isSick(d);
   let h = `<div class="card" id="moveCard"><div class="ch"><h3>Move</h3>${sick ? '<span class="pill" style="background:#3a2a10;color:#ffc46b">Recovering</span>' : ''}</div>`;
   if (sT) h += `<div class="mvrow"><div class="mvh"><b>🚶 Steps</b><span>${steps ? fmt(steps) : 0} / ${fmt(sT)}</span></div>${bar(steps, sT, 'var(--blue)')}
-    <div class="mvin"><input id="mvSteps" type="number" inputmode="numeric" placeholder="Steps so far today" value="${steps || ''}"><button class="btn" data-a="mvSteps">Save</button></div>
-    <div class="note">Copy today’s number from the Health app or your watch. Update it any time — it replaces the old number.</div></div>`;
+    ${autoSteps(d) ? `<div class="asok"><span>⚡ From your iPhone · ${new Date(num(autoSteps(d).ts)).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})}</span>${d === today() ? `<a class="chip" href="shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}">🔄 Update now</a>` : ''}</div>`
+      : `<div class="mvin"><input id="mvSteps" type="number" inputmode="numeric" placeholder="Steps so far today" value="${steps || ''}"><button class="btn" data-a="mvSteps">Save</button></div>
+    ${hasAutoSteps() ? (d === today() ? `<a class="lnk" style="display:inline-block;margin-top:8px" href="shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}">🔄 Get today’s steps from my iPhone</a>` : '') : `<div class="note">Copy today’s number from the Health app or your watch.</div><button class="lnk" style="margin-top:4px" data-a="autoSteps">⚡ Track my steps automatically</button>`}`}</div>`;
   if (bT) h += `<div class="mvrow"><div class="mvh"><b>🚴 Bike</b><span>${bm} / ${bT} min</span></div>${bar(bm, bT, 'var(--org, #ff9f0a)')}
     <div class="chips">${[15,30,45,60].map(m => `<button class="chip" data-a="mvBike" data-v="${m}">+${m} min</button>`).join('')}</div>
     ${bikes.length ? `<div class="chips" style="margin-top:6px"><span class="mu" style="align-self:center">Logged:</span>${bikes.map((m, i) => `<button class="chip" data-a="mvBikeRm" data-v="${i}">${m} min ✕</button>`).join('')}</div>` : ''}</div>`;
@@ -2380,6 +2404,8 @@ const A = {
   mvSteps: () => { const v = Math.round(num(($('#mvSteps') || {}).value)); if (v < 0 || v > 150000) return toast('That step count looks off.'); const d = dayDoc(S.date); d.steps = v; put('d_' + S.date, d); toast(v >= num(settings().dailySteps) ? `${fmt(v)} steps — goal hit 🎉` : `${fmt(v)} steps saved`); },
   mvBike: a => { const d = dayDoc(S.date); d.bike = [...(d.bike || []), +a.dataset.v]; put('d_' + S.date, d); const t = bikeOf(S.date) + 0; toast(`+${a.dataset.v} min bike`); },
   mvBikeRm: a => { const d = dayDoc(S.date); d.bike = (d.bike || []).filter((_, i) => i !== +a.dataset.v); put('d_' + S.date, d); toast('Removed'); },
+  autoSteps: () => openModal('autoSteps'),
+  asCopy: async () => { try { await navigator.clipboard.writeText(stepsLink()); toast('Link copied'); } catch(_) { toast('Press and hold the link to copy it.'); } },
   mealRetry: () => { const j = S.mealJob; if (j) photoMeal(j.meal, j.blob); },
   mealManual: () => { const j = S.mealJob; S.mealJob = null; openFood(j ? j.meal : guessMeal()); },
   insights: () => runInsights(),
