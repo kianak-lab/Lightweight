@@ -1214,7 +1214,7 @@ const LIB = {
   glutes:[['Hip Thrust','bar'],['Smith Machine Hip Thrust','smith'],['Hip Thrust Machine','mach'],['Romanian Deadlift','bar'],['Sumo Deadlift','bar'],['Glute Bridge','body'],['Cable Kickback','cable'],['Glute Kickback Machine','mach'],['Hip Abduction Machine','mach'],['Hip Adduction Machine','mach']],
   hamstrings:[['Romanian Deadlift','bar'],['Deadlift','bar'],['Stiff-Leg Dumbbell Deadlift','db'],['Good Morning','bar'],['Lying Leg Curl','mach'],['Seated Leg Curl','mach'],['Standing Leg Curl','mach'],['Glute-Ham Raise','body'],['Back Extension','body']],
   calves:[['Standing Calf Raise','mach'],['Seated Calf Raise','mach'],['Leg Press Calf Raise','mach'],['Smith Machine Calf Raise','smith'],['Dumbbell Calf Raise','db']],
-  cardio:[['Treadmill','cardio'],['Elliptical','cardio'],['Stationary Bike','cardio'],['Recumbent Bike','cardio'],['Spin Bike','cardio'],['Stair Climber','cardio'],['Step Mill','cardio'],['Arc Trainer','cardio'],['Rowing Machine','cardio'],['Swimming','cardio'],['Basketball','cardio'],['Racquetball','cardio'],['Run','cardio'],['Walk','cardio'],['Jump Rope','cardio']],
+  cardio:[['Assault Bike','cardio'],['Treadmill','cardio'],['Elliptical','cardio'],['Stationary Bike','cardio'],['Recumbent Bike','cardio'],['Spin Bike','cardio'],['Stair Climber','cardio'],['Step Mill','cardio'],['Arc Trainer','cardio'],['Rowing Machine','cardio'],['Swimming','cardio'],['Basketball','cardio'],['Racquetball','cardio'],['Run','cardio'],['Walk','cardio'],['Jump Rope','cardio']],
   full:[['Deadlift','bar'],['Squat','bar'],['Bench Press','bar'],['Overhead Press','bar'],['Clean and Press','bar'],['Thruster','bar'],['Kettlebell Swing','db'],['Pull-up','body'],['Burpee','body'],['Battle Ropes','body']]
 };
 const CARDIO = new Set(LIB.cardio.map(e => e[0]));
@@ -1444,7 +1444,9 @@ MODALS.autoSteps = () => `<div class="sh"><b>⚡ Automatic steps</b><button clas
     <li>If your Health app shows weight in kg, also type <b>&amp;unit=kg</b> at the very end.</li></ol>
     <div class="note">Days you don’t step on the scale are skipped, and typing a weight yourself still works.</div></div>
   <div class="note">After the first run, your steps fill in here on their own and an <b>Update now</b> button appears on the Move card.</div>`;
-const bikeOf = d => ((S.docs.get('d_' + d) || {}).bike || []).reduce((a, m) => a + num(m), 0);
+const BIKES = new Set(['Assault Bike','Stationary Bike','Recumbent Bike','Spin Bike']);
+const bikeWo = d => { const w = dayWorkout(d); return w ? (w.exercises || []).filter(e => BIKES.has(e.name)).reduce((a, e) => a + (e.sets || []).reduce((b, x) => b + num(x.r), 0), 0) : 0; };
+const bikeOf = d => ((S.docs.get('d_' + d) || {}).bike || []).reduce((a, m) => a + num(m), 0) + bikeWo(d);
 function moveCard(d){
   const st = settings(), sT = num(st.dailySteps), bT = num(st.bikeMin); if (!sT && !bT) return '';
   const steps = stepsOf(d), bikes = (S.docs.get('d_' + d) || {}).bike || [], bm = bikeOf(d), sick = isSick(d);
@@ -1455,6 +1457,7 @@ function moveCard(d){
     ${hasAutoSteps() ? (d === today() ? `<a class="lnk" style="display:inline-block;margin-top:8px" href="shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT_NAME)}">🔄 Get today’s steps from my iPhone</a>` : '') : `<div class="note">Copy today’s number from the Health app or your watch.</div><button class="lnk" style="margin-top:4px" data-a="autoSteps">⚡ Track my steps automatically</button>`}`}</div>`;
   if (bT) h += `<div class="mvrow"><div class="mvh"><b>🚴 Bike</b><span>${bm} / ${bT} min</span></div>${bar(bm, bT, 'var(--org, #ff9f0a)')}
     <div class="chips">${[15,30,45,60].map(m => `<button class="chip" data-a="mvBike" data-v="${m}">+${m} min</button>`).join('')}</div>
+    ${bikeWo(d) ? `<div class="note">Includes ${bikeWo(d)} min from today’s workout.</div>` : ''}
     ${bikes.length ? `<div class="chips" style="margin-top:6px"><span class="mu" style="align-self:center">Logged:</span>${bikes.map((m, i) => `<button class="chip" data-a="mvBikeRm" data-v="${i}">${m} min ✕</button>`).join('')}</div>` : ''}</div>`;
   if (sick) h += `<div class="note">Recovering — counts as done. Easy walking only if your doctor’s OK with it.</div>`;
   return h + `</div>`;
@@ -1477,6 +1480,11 @@ const PLAN_TEMPLATES = [
     {lbl:'Thu', ex:[['Squat',4,5],['Bench Press',4,5],['Pull-up',4,'']]},
     {lbl:'Fri', ex:[['Romanian Deadlift',3,8],['Overhead Press',4,8],['Dips',3,''],['Barbell Row',4,8]]},
   ]},
+  {tid:'gut', name:'Gut burner add-on', by:'Fat-loss conditioning + core', daily:'hit your steps · keep calories on target (this is what actually takes the belly off)', days:[
+    {lbl:'Wed', ex:[['Assault Bike',1,20],['Kettlebell Swing',4,15],['Farmer Carry',4,''],['Hanging Leg Raise',3,12],['Plank',3,'']]},
+    {lbl:'Sat', ex:[['Stair Climber',1,25],['Walking Lunge',3,20],['Goblet Squat',3,12],['Cable Woodchopper',3,12],['Ab Wheel',3,10]]},
+    {lbl:'Finisher', ex:[['Stationary Bike',1,10],['Cable Crunch',3,15],['Side Plank',2,'']]},
+  ]},
 ];
 function myPlans(){ return settings().plans || []; }
 function lastWeightFor(name){ const ws = workouts(); for (let i = ws.length - 1; i >= 0; i--) { const e = (ws[i].exercises || []).find(x => x.name === name); if (e) { const s = (e.sets || []).filter(x => num(x.w) > 0); if (s.length) return s[s.length - 1].w; } } return ''; }
@@ -1491,7 +1499,7 @@ function planCard(){
 function planGo(pi, di){
   const p = myPlans()[pi], day = p && p.days[di]; if (!day) return;
   const exs = day.ex.map(([name, n, r]) => { const w = lastWeightFor(name); return {name, sets:Array.from({length:n}, () => ({w, r:r === '' ? '' : r}))}; });
-  const parts = [...new Set(exs.flatMap(e => EX_PARTS[e.name] || []))];
+  const parts = [...new Set(exs.flatMap(e => CARDIO.has(e.name) ? ['cardio'] : (EX_PARTS[e.name] || [])))].filter(x => PARTS.some(p => (p[0] || p) === x) || PART_LBL[x]);
   const ex = dayWorkout(S.date);
   if (ex) {
     const w = JSON.parse(JSON.stringify(ex)), have = new Set((w.exercises || []).map(e => (e.name || '').toLowerCase()));
