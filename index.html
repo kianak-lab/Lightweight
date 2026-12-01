@@ -424,6 +424,7 @@ main > .card:not(.sb):not(.ai):nth-of-type(5n+5){--t:#d9541f}
 .aslink{font-size:12.5px;background:#f4f6f9;border-radius:9px;padding:9px 10px;margin-top:8px;word-break:break-all;-webkit-user-select:all;user-select:all}
 .asok{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;font-size:13.5px;font-weight:650;color:#1a7f8a}.asok a{text-decoration:none;white-space:nowrap;flex:0 0 auto}
 .cpapl{background:rgba(79,195,247,.12);border:1.5px solid rgba(79,195,247,.35);color:#0f5f80;border-radius:12px;padding:9px 12px;font-weight:650;margin-bottom:10px;font-size:14px}
+.addon{display:inline-flex;flex-direction:column;align-items:flex-start;text-align:left;padding:8px 12px;gap:2px;height:auto;line-height:1.3}.addon span{font-size:11px;color:var(--mu);font-weight:500}
 </style>
 </head>
 <body>
@@ -1480,10 +1481,14 @@ const PLAN_TEMPLATES = [
     {lbl:'Thu', ex:[['Squat',4,5],['Bench Press',4,5],['Pull-up',4,'']]},
     {lbl:'Fri', ex:[['Romanian Deadlift',3,8],['Overhead Press',4,8],['Dips',3,''],['Barbell Row',4,8]]},
   ]},
-  {tid:'gut', name:'Gut burner add-on', by:'Fat-loss conditioning + core', daily:'hit your steps · keep calories on target (this is what actually takes the belly off)', days:[
+  {tid:'gut', name:'Gut burner', by:'Fat-loss conditioning + core', daily:'hit your steps · keep calories on target (this is what actually takes the belly off)', days:[
     {lbl:'Wed', ex:[['Assault Bike',1,20],['Kettlebell Swing',4,15],['Farmer Carry',4,''],['Hanging Leg Raise',3,12],['Plank',3,'']]},
     {lbl:'Sat', ex:[['Stair Climber',1,25],['Walking Lunge',3,20],['Goblet Squat',3,12],['Cable Woodchopper',3,12],['Ab Wheel',3,10]]},
-    {lbl:'Finisher', ex:[['Stationary Bike',1,10],['Cable Crunch',3,15],['Side Plank',2,'']]},
+  ], addons:[
+    {lbl:'Core finisher', ex:[['Hanging Leg Raise',3,12],['Cable Crunch',3,15],['Plank',3,'']]},
+    {lbl:'10-min bike', ex:[['Assault Bike',1,10]]},
+    {lbl:'Ab circuit', ex:[['Bicycle Crunch',3,20],['Russian Twist',3,20],['Side Plank',2,'']]},
+    {lbl:'Fat-burn 15', ex:[['Assault Bike',1,15],['Kettlebell Swing',3,15]]},
   ]},
 ];
 function myPlans(){ return settings().plans || []; }
@@ -1494,11 +1499,18 @@ function planCard(){
   return ps.map((p, pi) => `<div class="card"><div class="ch"><h3>📋 ${esc(p.name)}</h3><button class="btn2" style="padding:6px 11px" data-a="planMenu" data-v="${pi}">•••</button></div>
     <div class="plandays">${p.days.map((d, di) => `<button class="planday ${d.lbl === wd ? 'today' : ''}" data-a="planGo" data-p="${pi}" data-d="${di}"><b>${esc(d.lbl)}</b><span>${d.ex.map(e => esc(e[0])).join(' · ')}</span></button>`).join('')}</div>
     ${p.daily ? `<div class="note">Every day: ${esc(p.daily.replace(/ every day/, ''))}</div>` : ''}
-    <div class="note">Tap a day to load it into ${S.date === today() ? 'today’s' : 'this day’s'} workout. You can still change anything.</div></div>`).join('');
+    <div class="note">Tap a day to load it into ${S.date === today() ? 'today’s' : 'this day’s'} workout. You can still change anything.</div></div>`).join('') + addonsCard();
 }
-function planGo(pi, di){
-  const p = myPlans()[pi], day = p && p.days[di]; if (!day) return;
-  const exs = day.ex.map(([name, n, r]) => { const w = lastWeightFor(name); return {name, sets:Array.from({length:n}, () => ({w, r:r === '' ? '' : r}))}; });
+function addonsCard(){
+  const list = []; myPlans().forEach((p, pi) => (p.addons || []).forEach((a, ai) => list.push({pi, ai, a})));
+  if (!list.length) return '';
+  const w = dayWorkout(S.date), on = w && (w.exercises || []).length;
+  return `<div class="card"><div class="ch"><h3>➕ Add if you have time</h3></div>
+    <div class="note" style="margin-bottom:8px">Tap one to tack it onto ${on ? '<b>today’s workout</b>' : 'a workout'}. ${on ? '' : 'Loads one if you haven’t started yet.'}</div>
+    <div class="chips">${list.map(({pi, ai, a}) => `<button class="chip addon" data-a="planAddon" data-p="${pi}" data-x="${ai}">＋ ${esc(a.lbl)}<span>${a.ex.map(e => esc(e[0])).join(' · ')}</span></button>`).join('')}</div></div>`;
+}
+function addExercises(pairs){
+  const exs = pairs.map(([name, n, r]) => { const w = lastWeightFor(name); return {name, sets:Array.from({length:n}, () => ({w, r:r === '' ? '' : r}))}; });
   const parts = [...new Set(exs.flatMap(e => CARDIO.has(e.name) ? ['cardio'] : (EX_PARTS[e.name] || [])))].filter(x => PARTS.some(p => (p[0] || p) === x) || PART_LBL[x]);
   const ex = dayWorkout(S.date);
   if (ex) {
@@ -1511,6 +1523,7 @@ function planGo(pi, di){
   S.wo = {kind:'workout', date:S.date, ts:Date.now(), name:autoName(parts), exercises:exs, notes:'', parts, start:'', end:'', desc:''};
   saveWo(0); openModal('workout');
 }
+function planGo(pi, di){ const p = myPlans()[pi], day = p && p.days[di]; if (day) addExercises(day.ex); }
 MODALS.plans = () => {
   const have = new Set(myPlans().map(p => p.tid));
   return `<div class="sh"><b>Workout plans</b><button class="btn2" data-a="closeModal">Close</button></div>
@@ -2445,6 +2458,7 @@ const A = {
   plans: () => openModal('plans'),
   planAdd: a => { const t = PLAN_TEMPLATES.find(x => x.tid === a.dataset.v); if (!t) return; const st = settings(); if ((st.plans || []).some(p => p.tid === t.tid)) return; put('settings', {...st, kind:'settings', plans:[...(st.plans || []), JSON.parse(JSON.stringify(t))]}); closeModal(); toast(`Added ${t.name}`); },
   planGo: a => planGo(+a.dataset.p, +a.dataset.d),
+  planAddon: a => { const p = myPlans()[+a.dataset.p], ad = p && (p.addons || [])[+a.dataset.x]; if (ad) { addExercises(ad.ex); toast(`Added ${ad.lbl}`); } },
   planMenu: a => { S.planI = +a.dataset.v; openModal('planMenu'); },
   planRm: a => { if (!armDelete(a)) return; const st = settings(); put('settings', {...st, kind:'settings', plans:(st.plans || []).filter((_, i) => i !== S.planI)}); closeModal(); toast('Plan removed'); },
   skipMeal: a => { const m = a.dataset.v, d = dayDoc(S.date), s = new Set(d.skip || []); s.has(m) ? s.delete(m) : s.add(m); d.skip = [...s]; put('d_' + S.date, d); toast(s.has(m) ? `${m} marked as skipped` : `${m} unskipped`); },
