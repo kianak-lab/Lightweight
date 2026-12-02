@@ -425,6 +425,14 @@ main > .card:not(.sb):not(.ai):nth-of-type(5n+5){--t:#d9541f}
 .asok{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;font-size:13.5px;font-weight:650;color:#1a7f8a}.asok a{text-decoration:none;white-space:nowrap;flex:0 0 auto}
 .cpapl{background:rgba(79,195,247,.12);border:1.5px solid rgba(79,195,247,.35);color:#0f5f80;border-radius:12px;padding:9px 12px;font-weight:650;margin-bottom:10px;font-size:14px}
 .addon{display:inline-flex;flex-direction:column;align-items:flex-start;text-align:left;padding:8px 12px;gap:2px;height:auto;line-height:1.3}.addon span{font-size:11px;color:var(--mu);font-weight:500}
+.brk{background:#f6f8fb;border:1.5px solid #e3e7ee;border-radius:16px;padding:12px;margin-bottom:12px}.brkg{font-size:12px;font-weight:750;text-transform:uppercase;letter-spacing:.05em;color:var(--mu);margin:10px 0 6px}
+.brki{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border:1.5px solid #e3e7ee;border-radius:12px;padding:9px 10px;margin-top:6px;color:inherit;font:inherit}
+.brki i{flex:0 0 26px;height:26px;border-radius:50%;border:2px solid #c9d0db;display:grid;place-items:center;font-style:normal;font-weight:850;font-size:14px}.brki.on{border-color:#34c759;background:rgba(52,199,89,.1)}.brki.on i{background:#34c759;border-color:#34c759;color:#fff}
+.brki span{display:flex;flex-direction:column}.brki em{font-style:normal;font-size:12.5px;color:var(--mu)}.brki.on b{text-decoration:line-through;opacity:.7}
+.exgoal{font-size:13px;font-weight:700;color:#3d6b00;margin:2px 0 3px}
+.wktoday{background:rgba(198,244,50,.2);border:1.5px solid var(--ac);border-radius:14px;padding:12px;margin-bottom:10px}.wkt{font-size:12px;font-weight:750;text-transform:uppercase;letter-spacing:.05em;color:#4c6b00;margin-bottom:4px}
+.wkex div{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid rgba(0,0,0,.07);font-size:14.5px}.wkex div:first-child{border-top:0}.wkex em{font-style:normal;color:var(--mu);white-space:nowrap}
+.wkr{display:grid;grid-template-columns:40px 1fr 22px;gap:8px;align-items:baseline;padding:7px 4px;border-top:1px solid var(--line);font-size:13.5px}.wkr:first-child{border-top:0}.wkr span{color:var(--mu);line-height:1.35}.wkr.cur{background:rgba(198,244,50,.14);border-radius:8px}.wkr i{font-style:normal;color:#34c759;font-weight:850}
 </style>
 </head>
 <body>
@@ -972,7 +980,7 @@ VIEWS.lift = () => {
   h += `<div class="grid2" style="margin-top:10px"><button class="btn" data-a="newWo">${wos.length ? 'Continue workout' : 'New workout'}</button>${last ? `<button class="btn2" data-a="repeatWo">Repeat last</button>` : '<span></span>'}</div>`;
   if (last) h += `<div class="note">Last: ${esc(last.name || 'Workout')} on ${fmtDate(last.date)}</div>`;
   h += `<button class="lnk" style="margin-top:8px" data-a="plans">📋 ${myPlans().length ? 'Workout plans' : 'Try a workout plan'}</button>`;
-  h += `</div>` + planCard();
+  h += `</div>` + weekPlanCard() + planCard();
 
   h += `<div class="card"><div class="ch"><h3>Personal records</h3><span class="mu">Est. 1-rep max</span></div><div class="pr"><span class="h">Lift</span><span class="h r">Heaviest</span><span class="h r">Est. max</span>`;
   const logged = [...new Set(all_.flatMap(w => (w.exercises||[]).map(e => e.name)).filter(n => n && !CARDIO.has(n)))];
@@ -1501,6 +1509,30 @@ function planCard(){
     ${p.daily ? `<div class="note">Every day: ${esc(p.daily.replace(/ every day/, ''))}</div>` : ''}
     <div class="note">Tap a day to load it into ${S.date === today() ? 'today’s' : 'this day’s'} workout. You can still change anything.</div></div>`).join('') + addonsCard();
 }
+/* ---------- plan breakdown: what today's routine is, and what's left ---------- */
+const goalTxt = (n, r, name) => CARDIO.has(name) ? `${r} min` : `${n} set${n > 1 ? 's' : ''} × ${r === '' ? 'as many as you can' : r + ' reps'}`;
+function woBreakdown(w){
+  const groups = []; (w.exercises || []).forEach((ex, i) => { const k = ex.from || 'Added by you'; let g = groups.find(x => x.k === k); if (!g) groups.push(g = {k, items:[]}); g.items.push({ex, i}); });
+  if (!(w.exercises || []).length) return '';
+  const done = w.exercises.filter(e => e.ticked).length;
+  const avail = []; myPlans().forEach((p, pi) => (p.addons || []).forEach((a, ai) => { if (!w.exercises.some(e => e.from === '➕ ' + a.lbl)) avail.push({pi, ai, a}); }));
+  return `<div class="brk"><div class="ch" style="margin-bottom:6px"><b>Today’s routine</b><span class="mu">${done} of ${w.exercises.length} done</span></div>
+    ${groups.map(g => `<div class="brkg">${esc(g.k)}</div>${g.items.map(({ex, i}) => `<button class="brki ${ex.ticked ? 'on' : ''}" data-a="woTick" data-i="${i}"><i>${ex.ticked ? '✓' : ''}</i><span><b>${esc(ex.name)}</b><em>${esc(ex.goal || setsStr(ex.sets) || '')}</em></span></button>`).join('')}`).join('')}
+    <div class="note">Tap an exercise to tick it off when you finish it. Enter your weights in “Your sets” below.</div>
+    ${avail.length ? `<div class="brkg">➕ Fat-burning extras, if you have time</div><div class="chips">${avail.map(({pi, ai, a}) => `<button class="chip addon" data-a="planAddon" data-p="${pi}" data-x="${ai}">＋ ${esc(a.lbl)}<span>${a.ex.map(e => esc(e[0])).join(' · ')}</span></button>`).join('')}</div>` : ''}</div>`;
+}
+function weekPlanCard(){
+  const ps = myPlans(); if (!ps.length) return '';
+  const ws = weekStart(S.date > today() ? today() : S.date), names = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  const rows = names.map((n, i) => { const d = addDays(ws, i), hits = []; ps.forEach((p, pi) => p.days.forEach((day, di) => { if (day.lbl === n) hits.push({p, pi, day, di}); })); return {n, d, hits, w:dayWorkout(d), off:(S.docs.get('d_' + d) || {}).off, sick:isSick(d)}; });
+  const cur = rows.find(r => r.d === S.date);
+  let h = `<div class="card"><div class="ch"><h3>🗓️ My week</h3><span class="mu">${ps.map(p => esc(p.name)).join(' + ')}</span></div>`;
+  if (cur) h += `<div class="wktoday"><div class="wkt">${S.date === today() ? 'Today' : fmtDate(S.date, {weekday:'long'})} · ${cur.n}</div>${cur.sick ? '<b>🤒 Recovering — no training today.</b>' : cur.hits.length ? cur.hits.map(x => `<b>${esc(x.p.name)}</b><div class="wkex">${x.day.ex.map(e => `<div><span>${esc(e[0])}</span><em>${esc(goalTxt(e[1], e[2], e[0]))}</em></div>`).join('')}</div><button class="btn full" style="margin:8px 0 4px" data-a="planGo" data-p="${x.pi}" data-d="${x.di}">${cur.w ? 'Open today’s workout' : 'Start this workout'}</button>`).join('') : '<b>Rest day from lifting.</b><div class="note">Get your steps in, and bike if you can. No weights planned.</div>'}</div>`;
+  h += `<div class="wkrows">${rows.map(r => `<div class="wkr ${r.d === S.date ? 'cur' : ''}"><b>${r.n}</b><span>${r.hits.length ? r.hits.map(x => `${esc(x.p.name)}: ${x.day.ex.map(e => esc(e[0])).join(', ')}`).join(' + ') : 'Rest · steps and bike'}</span><i>${r.w ? '✓' : r.sick ? '🤒' : r.off ? '😴' : ''}</i></div>`).join('')}</div>`;
+  const daily = ps.map(p => p.daily).filter(Boolean);
+  if (daily.length) h += `<div class="note">Every day: ${esc(daily.join(' · ').replace(/ every day/g, ''))}</div>`;
+  return h + `</div>`;
+}
 function addonsCard(){
   const list = []; myPlans().forEach((p, pi) => (p.addons || []).forEach((a, ai) => list.push({pi, ai, a})));
   if (!list.length) return '';
@@ -1509,21 +1541,20 @@ function addonsCard(){
     <div class="note" style="margin-bottom:8px">Tap one to tack it onto ${on ? '<b>today’s workout</b>' : 'a workout'}. ${on ? '' : 'Loads one if you haven’t started yet.'}</div>
     <div class="chips">${list.map(({pi, ai, a}) => `<button class="chip addon" data-a="planAddon" data-p="${pi}" data-x="${ai}">＋ ${esc(a.lbl)}<span>${a.ex.map(e => esc(e[0])).join(' · ')}</span></button>`).join('')}</div></div>`;
 }
-function addExercises(pairs){
-  const exs = pairs.map(([name, n, r]) => { const w = lastWeightFor(name); return {name, sets:Array.from({length:n}, () => ({w, r:r === '' ? '' : r}))}; });
-  const parts = [...new Set(exs.flatMap(e => CARDIO.has(e.name) ? ['cardio'] : (EX_PARTS[e.name] || [])))].filter(x => PARTS.some(p => (p[0] || p) === x) || PART_LBL[x]);
+function addExercises(pairs, label){
+  const mk = () => pairs.map(([name, n, r]) => { const w = lastWeightFor(name); return {name, from:label || undefined, goal:goalTxt(n, r, name), sets:Array.from({length:n}, () => ({w, r:r === '' ? '' : r}))}; });
+  const partsOf = exs => [...new Set(exs.flatMap(e => CARDIO.has(e.name) ? ['cardio'] : (EX_PARTS[e.name] || [])))].filter(x => PARTS.some(p => (p[0] || p) === x) || PART_LBL[x]);
+  const merge = w => { const all_ = mk(), have = new Set((w.exercises || []).map(e => (e.name || '').toLowerCase())), exs = all_.filter(e => !have.has(e.name.toLowerCase())), auto = !w.name || w.name === autoName(w.parts || []);
+    (w.exercises || []).forEach(e => { const m = all_.find(x => x.name.toLowerCase() === (e.name || '').toLowerCase()); if (m && !e.goal) { e.goal = m.goal; e.from = m.from; } });
+    w.exercises = [...(w.exercises || []), ...exs]; w.parts = [...new Set([...(w.parts || []), ...partsOf(exs)])]; if (auto) w.name = autoName(w.parts); return w; };
+  if (S.modal === 'workout' && S.wo) { merge(S.wo); saveWo(0); return renderModal(); }
   const ex = dayWorkout(S.date);
-  if (ex) {
-    const w = JSON.parse(JSON.stringify(ex)), have = new Set((w.exercises || []).map(e => (e.name || '').toLowerCase()));
-    w.exercises = [...(w.exercises || []), ...exs.filter(e => !have.has(e.name.toLowerCase()))];
-    w.parts = [...new Set([...(w.parts || []), ...parts])]; if (!w.name || w.name === autoName(ex.parts || [])) w.name = autoName(w.parts);
-    put(ex.id, w); return openWorkout(ex.id);
-  }
+  if (ex) { put(ex.id, merge(JSON.parse(JSON.stringify(ex)))); return openWorkout(ex.id); }
   S.woId = 'wo_' + uid36();
-  S.wo = {kind:'workout', date:S.date, ts:Date.now(), name:autoName(parts), exercises:exs, notes:'', parts, start:'', end:'', desc:''};
+  S.wo = merge({kind:'workout', date:S.date, ts:Date.now(), name:'', exercises:[], notes:'', parts:[], start:'', end:'', desc:''});
   saveWo(0); openModal('workout');
 }
-function planGo(pi, di){ const p = myPlans()[pi], day = p && p.days[di]; if (day) addExercises(day.ex); }
+function planGo(pi, di){ const p = myPlans()[pi], day = p && p.days[di]; if (day) addExercises(day.ex, `${p.name} · ${day.lbl}`); }
 MODALS.plans = () => {
   const have = new Set(myPlans().map(p => p.tid));
   return `<div class="sh"><b>Workout plans</b><button class="btn2" data-a="closeModal">Close</button></div>
@@ -1920,6 +1951,7 @@ MODALS.workout = () => {
   w.parts = w.parts || [];
   const mins = woMins(w);
   let h = `<div class="sh"><b id="woName">${esc(w.name || 'Workout')}</b><button class="btn" data-a="finishWo">Done</button></div>
+    ${woBreakdown(w)}
     ${voiceBlock(w)}
     <label class="f sec">Date</label><input type="date" data-wo="date" value="${esc(w.date)}" max="${today()}">
     <div class="sec"><div class="ch" style="margin-bottom:6px"><label class="f" style="margin:0">Time</label><span class="dur" id="woDur">${mins != null ? durTxt(mins) : ''}</span></div>
@@ -1931,6 +1963,7 @@ MODALS.workout = () => {
   w.exercises.forEach((ex, i) => {
     const lt = lastTimeFor(ex.name, S.woId), {best} = bestFor(ex.name);
     h += `<div class="ex"><div class="exh"><b>${esc(ex.name)}</b><button class="x" data-a="rmEx" data-i="${i}">Remove</button></div>
+      ${ex.goal ? `<div class="exgoal">🎯 Goal: ${esc(ex.goal)}${ex.from ? ` · ${esc(ex.from)}` : ''}</div>` : ''}
       <div class="sm mu">${lt ? `Last (${fmtDate(lt.date, {month:'short', day:'numeric'})}): ${setsStr(lt.sets)}` : 'First time logging this'}${best ? ` · Best est. max ${round(best.e)}` : ''}</div>
       ${exEach(ex) ? `<table class="sets"><tr><th></th><th>${CARDIO.has(ex.name) ? 'Level' : 'lb'}</th><th>${CARDIO.has(ex.name) ? 'Min' : 'Reps'}</th><th style="text-align:center">${CARDIO.has(ex.name) ? '' : 'Est.'}</th><th></th></tr>
       ${ex.sets.map((s, j) => `<tr><td class="n">${j+1}</td><td><input type="number" inputmode="decimal" step="2.5" data-set="${i},${j},w" value="${esc(s.w)}" placeholder="0"></td><td><input type="number" inputmode="numeric" data-set="${i},${j},r" value="${esc(s.r)}" placeholder="0"></td><td class="e" id="e_${i}_${j}">${!CARDIO.has(ex.name) && e1rm(num(s.w), num(s.r)) ? round(e1rm(num(s.w), num(s.r))) : ''}</td><td><button class="x" data-a="rmSet" data-i="${i}" data-j="${j}" aria-label="Remove set">✕</button></td></tr>`).join('')}
@@ -2458,7 +2491,8 @@ const A = {
   plans: () => openModal('plans'),
   planAdd: a => { const t = PLAN_TEMPLATES.find(x => x.tid === a.dataset.v); if (!t) return; const st = settings(); if ((st.plans || []).some(p => p.tid === t.tid)) return; put('settings', {...st, kind:'settings', plans:[...(st.plans || []), JSON.parse(JSON.stringify(t))]}); closeModal(); toast(`Added ${t.name}`); },
   planGo: a => planGo(+a.dataset.p, +a.dataset.d),
-  planAddon: a => { const p = myPlans()[+a.dataset.p], ad = p && (p.addons || [])[+a.dataset.x]; if (ad) { addExercises(ad.ex); toast(`Added ${ad.lbl}`); } },
+  planAddon: a => { const p = myPlans()[+a.dataset.p], ad = p && (p.addons || [])[+a.dataset.x]; if (ad) { addExercises(ad.ex, '➕ ' + ad.lbl); toast(`Added ${ad.lbl}`); } },
+  woTick: a => { const ex = S.wo && S.wo.exercises[+a.dataset.i]; if (!ex) return; ex.ticked = !ex.ticked; saveWo(0); renderModal(); },
   planMenu: a => { S.planI = +a.dataset.v; openModal('planMenu'); },
   planRm: a => { if (!armDelete(a)) return; const st = settings(); put('settings', {...st, kind:'settings', plans:(st.plans || []).filter((_, i) => i !== S.planI)}); closeModal(); toast('Plan removed'); },
   skipMeal: a => { const m = a.dataset.v, d = dayDoc(S.date), s = new Set(d.skip || []); s.has(m) ? s.delete(m) : s.add(m); d.skip = [...s]; put('d_' + S.date, d); toast(s.has(m) ? `${m} marked as skipped` : `${m} unskipped`); },
