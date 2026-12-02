@@ -433,6 +433,7 @@ main > .card:not(.sb):not(.ai):nth-of-type(5n+5){--t:#d9541f}
 .wktoday{background:rgba(198,244,50,.2);border:1.5px solid var(--ac);border-radius:14px;padding:12px;margin-bottom:10px}.wkt{font-size:12px;font-weight:750;text-transform:uppercase;letter-spacing:.05em;color:#4c6b00;margin-bottom:4px}
 .wkex div{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid rgba(0,0,0,.07);font-size:14.5px}.wkex div:first-child{border-top:0}.wkex em{font-style:normal;color:var(--mu);white-space:nowrap}
 .wkr{display:grid;grid-template-columns:40px 1fr 22px;gap:8px;align-items:baseline;padding:7px 4px;border-top:1px solid var(--line);font-size:13.5px}.wkr:first-child{border-top:0}.wkr span{color:var(--mu);line-height:1.35}.wkr.cur{background:rgba(198,244,50,.14);border-radius:8px}.wkr i{font-style:normal;color:#34c759;font-weight:850}
+.lgp{grid-column:1/-1;justify-self:start;background:none;border:0;color:var(--blue);font-size:13px;font-weight:650;padding:2px 0}.lgoff input,.lgoff .lgu{opacity:.45}
 </style>
 </head>
 <body>
@@ -554,7 +555,7 @@ function startApp(session){
     for (const id in pending) { const j = pending[id]; if (j.op === 'set') m.set(id, j.data); else m.delete(id); }
     S.docs = m;
     const first = !S.loaded; S.loaded = true; clearTimeout(t); banner('');
-    if (first) setTimeout(mergeDayDupes, 600);
+    if (first) { setTimeout(mergeDayDupes, 600); setTimeout(pauseOnce, 900); }
     if (first && !num((S.docs.get('settings') || {}).goalWeight)) setTimeout(() => { if (!S.modal) { S.setup = true; openGoals(); } }, 1200);
     if (first && S.pendingImport) setTimeout(() => openModal('importOld'), 300);
     scheduleRender(); scheduleCrewSync();
@@ -1054,7 +1055,7 @@ VIEWS.prog = () => {
   h += calendarCard(S.calMonth || t.slice(0, 7), true);
   h += scoreHistory();
   h += balanceCard();
-  (st.liftGoals || []).filter(g => g.unit === 'day').forEach(g => { h += dailyChart(g); });
+  (st.liftGoals || []).filter(g => !g.off).filter(g => g.unit === 'day').forEach(g => { h += dailyChart(g); });
 
   // food 14 days
   const days14 = Array.from({length:14}, (_, i) => addDays(t, i-13));
@@ -1262,13 +1263,13 @@ function insightData(){
   return {
     today:t,
     bodyFatFromScale:all('weight').filter(w => num(w.bf)).sort(byDate).slice(-10).map(w => ({date:w.date, bf:w.bf})),
-    goals:{inTheirOwnWords:st.myGoals || null, stepsPerDay:num(st.dailySteps) || null, bikeMinutesPerDay:num(st.bikeMin) || null, startWeight:st.startWeight, goalWeight:st.goalWeight, calories:st.calTarget, proteinG:st.proteinTarget, sleepHours:st.sleepTarget, foodsToAvoid:st.avoidFoods || null, perWeek:Object.fromEntries(WEEKLY.filter(([k]) => num(st[k])).map(([k,,l]) => [l, num(st[k])])), strengthGoals:(st.liftGoals || []).map(g => `${g.ex}: ${g.target} ${g.unit === 'day' ? 'reps a day' : g.unit === 'set' ? 'reps in 1 set' : 'lb'}`)},
+    goals:{inTheirOwnWords:st.myGoals || null, stepsPerDay:num(st.dailySteps) || null, bikeMinutesPerDay:num(st.bikeMin) || null, startWeight:st.startWeight, goalWeight:st.goalWeight, calories:st.calTarget, proteinG:st.proteinTarget, sleepHours:st.sleepTarget, foodsToAvoid:st.avoidFoods || null, perWeek:Object.fromEntries(WEEKLY.filter(([k]) => num(st[k])).map(([k,,l]) => [l, num(st[k])])), strengthGoals:(st.liftGoals || []).filter(g => !g.off).map(g => `${g.ex}: ${g.target} ${g.unit === 'day' ? 'reps a day' : g.unit === 'set' ? 'reps in 1 set' : 'lb'}`)},
     thisWeekSoFar:weekCounts(),
     loggingStreakDays:calcStreak(),
     weighIns:ws.filter(w => w.date >= addDays(t, -60)).map(w => [w.date, num(w.lbs), w.waist || null]),
     weightChangePerWeekLb: rate == null ? null : round(rate, 2),
     last14Days:days.map(d => { const f = sumFood(foods.filter(x => x.date === d)), s = S.docs.get('s_'+d), c = S.docs.get('d_'+d) || {};
-      const sc = dayScore(d); return {date:d, cal:Math.round(f.cal) || null, protein:Math.round(f.p) || null, carbs:Math.round(f.c) || null, fat:Math.round(f.f) || null, nightSleepHrs:s ? round(nightHrs(d), 2) : null, napMinutes:napMin(d) || null, totalSleepHrs:(s || napMin(d)) ? round(sleepTotal(d), 2) : null, sleepQuality:s && s.quality ? s.quality : null, cpap:s && s.cpap ? s.cpap : undefined, restDay:!!c.off, steps:c.steps || null, bikeMinutes:bikeOf(d) || null, recovering:!!c.sick || undefined, skippedMeals:(c.skip || []).length ? c.skip : undefined, dailyRepGoals:(st.liftGoals || []).filter(g => g.unit === 'day').map(g => `${g.ex} ${dayReps(g.ex, d)}/${g.target}`), scorecard:`${sc.done}/${sc.total}`}; }),
+      const sc = dayScore(d); return {date:d, cal:Math.round(f.cal) || null, protein:Math.round(f.p) || null, carbs:Math.round(f.c) || null, fat:Math.round(f.f) || null, nightSleepHrs:s ? round(nightHrs(d), 2) : null, napMinutes:napMin(d) || null, totalSleepHrs:(s || napMin(d)) ? round(sleepTotal(d), 2) : null, sleepQuality:s && s.quality ? s.quality : null, cpap:s && s.cpap ? s.cpap : undefined, restDay:!!c.off, steps:c.steps || null, bikeMinutes:bikeOf(d) || null, recovering:!!c.sick || undefined, skippedMeals:(c.skip || []).length ? c.skip : undefined, dailyRepGoals:(st.liftGoals || []).filter(g => !g.off).filter(g => g.unit === 'day').map(g => `${g.ex} ${dayReps(g.ex, d)}/${g.target}`), scorecard:`${sc.done}/${sc.total}`}; }),
     foodsLast7Days:foods.filter(f => f.date >= addDays(t, -6)).slice(-60).map(f => `${f.date.slice(5)} ${f.meal || ''}: ${String(f.name).slice(0,40)} (${Math.round(num(f.cal))} cal, ${Math.round(num(f.p))}g protein)`),
     workoutsLast30Days:workouts().filter(w => w.date >= d30).map(w => ({date:w.date, name:w.name || '', bodyParts:w.parts || [], minutes:woMins(w), exercises:(w.exercises||[]).map(e => `${e.name}: ${setsStr((e.sets||[]).filter(s => num(s.r) > 0)) || 'no sets'}`), notes:(w.notes || '').slice(0,150)})),
     bestLiftsEst1RM:Object.fromEntries([...new Set(workouts().flatMap(w => (w.exercises||[]).map(e => e.name)))].filter(n => n && !CARDIO.has(n)).map(n => [n, bestFor(n).best]).filter(x => x[1]).map(([n, b]) => [n, Math.round(b.e)])),
@@ -1492,14 +1493,14 @@ const PLAN_TEMPLATES = [
   {tid:'gut', name:'Gut burner', by:'Fat-loss conditioning + core', daily:'hit your steps · keep calories on target (this is what actually takes the belly off)', days:[
     {lbl:'Wed', ex:[['Assault Bike',1,20],['Kettlebell Swing',4,15],['Farmer Carry',4,''],['Hanging Leg Raise',3,12],['Plank',3,'']]},
     {lbl:'Sat', ex:[['Stair Climber',1,25],['Walking Lunge',3,20],['Goblet Squat',3,12],['Cable Woodchopper',3,12],['Ab Wheel',3,10]]},
-  ], addons:[
+  ], core:{lbl:'Gut & waist', ex:[['Hanging Leg Raise',3,12],['Cable Crunch',3,15],['Plank',3,''],['Stationary Bike',1,10]]}, addons:[
     {lbl:'Core finisher', ex:[['Hanging Leg Raise',3,12],['Cable Crunch',3,15],['Plank',3,'']]},
     {lbl:'10-min bike', ex:[['Assault Bike',1,10]]},
     {lbl:'Ab circuit', ex:[['Bicycle Crunch',3,20],['Russian Twist',3,20],['Side Plank',2,'']]},
     {lbl:'Fat-burn 15', ex:[['Assault Bike',1,15],['Kettlebell Swing',3,15]]},
   ]},
 ];
-function myPlans(){ return settings().plans || []; }
+function myPlans(){ return (settings().plans || []).map(p => PLAN_TEMPLATES.find(t => t.tid && t.tid === p.tid) || p); }
 function lastWeightFor(name){ const ws = workouts(); for (let i = ws.length - 1; i >= 0; i--) { const e = (ws[i].exercises || []).find(x => x.name === name); if (e) { const s = (e.sets || []).filter(x => num(x.w) > 0); if (s.length) return s[s.length - 1].w; } } return ''; }
 function planCard(){
   const ps = myPlans(); if (!ps.length) return '';
@@ -1515,7 +1516,7 @@ function woBreakdown(w){
   const groups = []; (w.exercises || []).forEach((ex, i) => { const k = ex.from || 'Added by you'; let g = groups.find(x => x.k === k); if (!g) groups.push(g = {k, items:[]}); g.items.push({ex, i}); });
   if (!(w.exercises || []).length) return '';
   const done = w.exercises.filter(e => e.ticked).length;
-  const avail = []; myPlans().forEach((p, pi) => (p.addons || []).forEach((a, ai) => { if (!w.exercises.some(e => e.from === '➕ ' + a.lbl)) avail.push({pi, ai, a}); }));
+  const avail = []; myPlans().forEach((p, pi) => (p.addons || []).forEach((a, ai) => { if (a.ex.some(x => !w.exercises.some(e => (e.name || '').toLowerCase() === x[0].toLowerCase()))) avail.push({pi, ai, a}); }));
   return `<div class="brk"><div class="ch" style="margin-bottom:6px"><b>Today’s routine</b><span class="mu">${done} of ${w.exercises.length} done</span></div>
     ${groups.map(g => `<div class="brkg">${esc(g.k)}</div>${g.items.map(({ex, i}) => `<button class="brki ${ex.ticked ? 'on' : ''}" data-a="woTick" data-i="${i}"><i>${ex.ticked ? '✓' : ''}</i><span><b>${esc(ex.name)}</b><em>${esc(ex.goal || setsStr(ex.sets) || '')}</em></span></button>`).join('')}`).join('')}
     <div class="note">Tap an exercise to tick it off when you finish it. Enter your weights in “Your sets” below.</div>
@@ -1527,7 +1528,7 @@ function weekPlanCard(){
   const rows = names.map((n, i) => { const d = addDays(ws, i), hits = []; ps.forEach((p, pi) => p.days.forEach((day, di) => { if (day.lbl === n) hits.push({p, pi, day, di}); })); return {n, d, hits, w:dayWorkout(d), off:(S.docs.get('d_' + d) || {}).off, sick:isSick(d)}; });
   const cur = rows.find(r => r.d === S.date);
   let h = `<div class="card"><div class="ch"><h3>🗓️ My week</h3><span class="mu">${ps.map(p => esc(p.name)).join(' + ')}</span></div>`;
-  if (cur) h += `<div class="wktoday"><div class="wkt">${S.date === today() ? 'Today' : fmtDate(S.date, {weekday:'long'})} · ${cur.n}</div>${cur.sick ? '<b>🤒 Recovering — no training today.</b>' : cur.hits.length ? cur.hits.map(x => `<b>${esc(x.p.name)}</b><div class="wkex">${x.day.ex.map(e => `<div><span>${esc(e[0])}</span><em>${esc(goalTxt(e[1], e[2], e[0]))}</em></div>`).join('')}</div><button class="btn full" style="margin:8px 0 4px" data-a="planGo" data-p="${x.pi}" data-d="${x.di}">${cur.w ? 'Open today’s workout' : 'Start this workout'}</button>`).join('') : '<b>Rest day from lifting.</b><div class="note">Get your steps in, and bike if you can. No weights planned.</div>'}</div>`;
+  if (cur) h += `<div class="wktoday"><div class="wkt">${S.date === today() ? 'Today' : fmtDate(S.date, {weekday:'long'})} · ${cur.n}</div>${cur.sick ? '<b>🤒 Recovering — no training today.</b>' : cur.hits.length ? cur.hits.map(x => `<b>${esc(x.p.name)}</b><div class="wkex">${x.day.ex.map(e => `<div><span>${esc(e[0])}</span><em>${esc(goalTxt(e[1], e[2], e[0]))}</em></div>`).join('')}</div>${coreBlocks().map(c => { const left = c.ex.filter(e => !x.day.ex.some(d => d[0] === e[0])); return left.length ? `<b style="display:block;margin-top:8px">🔥 ${esc(c.lbl)}</b><div class="wkex">${left.map(e => `<div><span>${esc(e[0])}</span><em>${esc(goalTxt(e[1], e[2], e[0]))}</em></div>`).join('')}</div>` : ''; }).join('')}<button class="btn full" style="margin:8px 0 4px" data-a="planGo" data-p="${x.pi}" data-d="${x.di}">${cur.w ? 'Open today’s workout' : 'Start this workout'}</button>`).join('') : '<b>Rest day from lifting.</b><div class="note">Get your steps in, and bike if you can. No weights planned.</div>'}</div>`;
   h += `<div class="wkrows">${rows.map(r => `<div class="wkr ${r.d === S.date ? 'cur' : ''}"><b>${r.n}</b><span>${r.hits.length ? r.hits.map(x => `${esc(x.p.name)}: ${x.day.ex.map(e => esc(e[0])).join(', ')}`).join(' + ') : 'Rest · steps and bike'}</span><i>${r.w ? '✓' : r.sick ? '🤒' : r.off ? '😴' : ''}</i></div>`).join('')}</div>`;
   const daily = ps.map(p => p.daily).filter(Boolean);
   if (daily.length) h += `<div class="note">Every day: ${esc(daily.join(' · ').replace(/ every day/g, ''))}</div>`;
@@ -1554,7 +1555,18 @@ function addExercises(pairs, label){
   S.wo = merge({kind:'workout', date:S.date, ts:Date.now(), name:'', exercises:[], notes:'', parts:[], start:'', end:'', desc:''});
   saveWo(0); openModal('workout');
 }
-function planGo(pi, di){ const p = myPlans()[pi], day = p && p.days[di]; if (day) addExercises(day.ex, `${p.name} · ${day.lbl}`); }
+/* one-time: Kian asked (Dec 2) to pause his daily squat and push-up goals for now */
+function pauseOnce(){
+  const st = settings(); if (st.mig_pause1 || slugName(S.myName || '') !== 'kian' || !S.docs.has('settings')) return;
+  const lg = (st.liftGoals || []).map(g => g.unit === 'day' && /^(squat|push-?up)s?$/i.test(String(g.ex).trim()) ? {...g, off:true} : g);
+  put('settings', {...st, kind:'settings', liftGoals:lg, mig_pause1:true});
+}
+const coreBlocks = () => myPlans().filter(p => p.core).map(p => p.core);
+function planGo(pi, di){
+  const p = myPlans()[pi], day = p && p.days[di]; if (!day) return;
+  addExercises(day.ex, `${p.name} · ${day.lbl}`);
+  coreBlocks().forEach(c => addExercises(c.ex, '🔥 ' + c.lbl));
+}
 MODALS.plans = () => {
   const have = new Set(myPlans().map(p => p.tid));
   return `<div class="sh"><b>Workout plans</b><button class="btn2" data-a="closeModal">Close</button></div>
@@ -1572,7 +1584,7 @@ MODALS.planMenu = () => {
 /* ---------- daily logging score (out of 10) ---------- */
 function logScore(d){
   const day = S.docs.get('d_' + d) || {}, foods = all('food').filter(f => f.date === d), w = dayWorkout(d), st = settings();
-  const dayGoals = (st.liftGoals || []).filter(g => g.unit === 'day');
+  const dayGoals = (st.liftGoals || []).filter(g => !g.off).filter(g => g.unit === 'day');
   const hasSets = !!(w && (w.exercises || []).some(e => (e.sets || []).some(x => num(x.r) > 0 || num(x.w) > 0 || num(x.m) > 0)));
   const sk = day.skip || [], ate = m => foods.some(f => f.meal === m) || sk.includes(m) ? 1 : 0, sick = !!day.sick, rest = day.off || sick;
   const items = [
@@ -2181,7 +2193,7 @@ function dayScore(d){
   if (num(st.dailySteps)) items.push({ic:'🚶', l:'Steps', ok:sick || stepsOf(d) >= num(st.dailySteps), v:sick && stepsOf(d) < num(st.dailySteps) ? 'paused' : `${fmt(stepsOf(d))} / ${fmt(num(st.dailySteps))}`});
   if (num(st.bikeMin)) items.push({ic:'🚴', l:'Bike', ok:sick || bikeOf(d) >= num(st.bikeMin), v:sick && bikeOf(d) < num(st.bikeMin) ? 'paused' : `${bikeOf(d)} / ${num(st.bikeMin)} min`});
   const sl = sleepTotal(d); items.push({ic:'😴', l:'Sleep', ok:sl >= num(st.sleepTarget) * 0.95, v:sl ? `${round(sl,1)} / ${st.sleepTarget} hrs` : '—'});
-  (st.liftGoals || []).filter(g => g.unit === 'day').forEach(g => { const r = dayReps(g.ex, d); items.push({ic:'💯', l:`${g.ex}s`, ok:sick || r >= num(g.target), v:sick && r < num(g.target) ? 'paused' : `${r} / ${g.target}`}); });
+  (st.liftGoals || []).filter(g => !g.off).filter(g => g.unit === 'day').forEach(g => { const r = dayReps(g.ex, d); items.push({ic:'💯', l:`${g.ex}s`, ok:sick || r >= num(g.target), v:sick && r < num(g.target) ? 'paused' : `${r} / ${g.target}`}); });
   recOf(d).forEach(r => { const R = REC.find(x => x[0] === r.t); if (R && !items.find(i => i.k === r.t)) items.push({k:r.t, ic:R[1], l:R[2], ok:true, v:`${recOf(d).filter(x => x.t === r.t).reduce((a, x) => a + num(x.m), 0)} min`, bonus:true}); });
   const core = items.filter(i => !i.bonus);
   return {items, done:core.filter(i => i.ok).length, total:core.length, cal:tot.cal};
@@ -2204,7 +2216,7 @@ function goalsCard(){
   if (num(st.goalWeight) && num(st.startWeight) && lw) { const need = st.startWeight - st.goalWeight; rows += goalRow('⚖️', `Weight → ${st.goalWeight} lb`, Math.max(0, st.startWeight - num(lw.lbs)), need, 'lb lost', goalEta('weight')); }
   const dLeft = 7 - ((new Date().getDay() + 6) % 7);
   WEEKLY.forEach(([k, ic, l]) => { if (num(st[k])) { const left = num(st[k]) - wc[k]; rows += goalRow(ic, `${l} this week`, wc[k], num(st[k]), k === 'gymPerWeek' ? 'days' : 'times', left > dLeft ? `can’t fit ${left} more in ${dLeft} day${dLeft > 1 ? 's' : ''} — reset Monday` : (dLeft === 1 ? `${left} more today to hit it` : `${left} more in the next ${dLeft} days`)); } });
-  (st.liftGoals || []).forEach((g, i) => {
+  (st.liftGoals || []).filter(g => !g.off).forEach((g, i) => {
     if (g.unit === 'day') { const steps = num(g.target) <= 20 ? [1,3,5,10] : num(g.target) <= 50 ? [5,10,15,20] : [10,20,25,30], sets = todaySets(g.ex);
       rows += goalRow('💯', `${g.ex} today`, dayReps(g.ex, today()), num(g.target), 'reps', goalEta('lift', g)) + `<div class="qr">${steps.map(n => `<button class="chip" data-a="qReps" data-i="${i}" data-v="${n}">+${n}</button>`).join('')}</div>${sets.length ? `<div class="qr qsets2"><span class="mu">Logged:</span>${sets.map((r, j) => `<button class="chip qsx" data-a="qRepsRm" data-i="${i}" data-j="${j}">${r} ✕</button>`).join('')}</div>` : ''}`; return; }
     rows += goalRow(g.unit === 'reps' ? '💪' : '🏋️', g.ex, liftBest(g.ex, g.unit), num(g.target), g.unit === 'reps' ? 'reps' : 'lb', goalEta('lift', g)); });
@@ -2227,7 +2239,7 @@ MODALS.goals = () => {
     ${sec('79,195,247', '🚶 Move', 'per day · leave blank to skip', `<div class="grid2">${fld('dailySteps','Steps',500,'—')}${fld('bikeMin','Bike (minutes)',5,'—')}</div>`)}
     ${sec('179,157,255', '😴 Sleep', 'per night', `<div class="grid2">${fld('sleepTarget','Hours',0.25)}</div>`)}
     ${sec('255,138,92', '📅 Each week', 'leave blank to skip', `<div class="grid2">${WEEKLY.map(([k, ic, l]) => fld(k, `${ic} ${l}`, 1, '—')).join('')}</div>`)}
-    ${sec('198,244,50', '💪 Strength & reps', '', `${S.gLifts.length ? S.gLifts.map((g, i) => `<div class="lg"><input data-gl="${i},ex" list="exlist" placeholder="Exercise" value="${esc(g.ex)}"><input data-gl="${i},target" type="number" inputmode="decimal" placeholder="Goal" value="${esc(g.target)}"><div class="lgu"><button class="${g.unit === 'lb' || !g.unit ? 'on' : ''}" data-a="gUnit" data-i="${i}" data-v="lb">lb</button><button class="${g.unit === 'reps' ? 'on' : ''}" data-a="gUnit" data-i="${i}" data-v="reps">1 set</button><button class="${g.unit === 'day' ? 'on' : ''}" data-a="gUnit" data-i="${i}" data-v="day">a day</button></div><button class="x" data-a="gRm" data-i="${i}">✕</button></div>`).join('') : '<div class="note" style="margin-top:0">No strength goals yet — add one below.</div>'}
+    ${sec('198,244,50', '💪 Strength & reps', '', `${S.gLifts.length ? S.gLifts.map((g, i) => `<div class="lg ${g.off ? 'lgoff' : ''}"><input data-gl="${i},ex" list="exlist" placeholder="Exercise" value="${esc(g.ex)}"><input data-gl="${i},target" type="number" inputmode="decimal" placeholder="Goal" value="${esc(g.target)}"><div class="lgu"><button class="${g.unit === 'lb' || !g.unit ? 'on' : ''}" data-a="gUnit" data-i="${i}" data-v="lb">lb</button><button class="${g.unit === 'reps' ? 'on' : ''}" data-a="gUnit" data-i="${i}" data-v="reps">1 set</button><button class="${g.unit === 'day' ? 'on' : ''}" data-a="gUnit" data-i="${i}" data-v="day">a day</button></div><button class="x" data-a="gRm" data-i="${i}">✕</button><button class="lgp" data-a="gPause" data-i="${i}">${g.off ? '▶ Paused — tap to resume' : '⏸ Pause for now'}</button></div>`).join('') : '<div class="note" style="margin-top:0">No strength goals yet — add one below.</div>'}
       <div class="chips" style="margin-top:10px"><button class="chip" data-a="gAdd" data-v="Push-up|day">+ Push-ups a day</button><button class="chip" data-a="gAdd" data-v="Squat|lb">+ Squat</button><button class="chip" data-a="gAdd" data-v="Bench Press|lb">+ Bench</button><button class="chip" data-a="gAdd" data-v="Deadlift|lb">+ Deadlift</button><button class="chip" data-a="gAdd" data-v="Pull-up|reps">+ Pull-ups</button><button class="chip" data-a="gAdd" data-v="|lb">+ Other</button></div>
       <div class="note"><b>lb</b> = heaviest set · <b>1 set</b> = most reps in one set · <b>a day</b> = total reps in a day</div>`)}`;
 };
@@ -2581,9 +2593,10 @@ const A = {
   rmSet: a => { const ex = S.wo.exercises[+a.dataset.i]; ex.sets.splice(+a.dataset.j, 1); saveWo(); renderModal(); },
   editGoals: () => openGoals(),
   openDay: a => { S.date = a.dataset.v; S.tab = 'today'; render(); window.scrollTo(0, 0); },
-  qRepsRm: a => { const g = (settings().liftGoals || [])[+a.dataset.i]; if (!g) return; quickRepsRemove(g.ex, +a.dataset.j); toast(`Removed — ${dayReps(g.ex, today())} / ${g.target} today`); },
-  qReps: a => { const g = (settings().liftGoals || [])[+a.dataset.i]; if (!g) return; quickReps(g.ex, +a.dataset.v); const tot = dayReps(g.ex, today()); toast(tot >= g.target ? `🎉 ${tot} ${g.ex.toLowerCase()}s — goal hit!` : `${tot} / ${g.target} today`); },
+  qRepsRm: a => { const g = (settings().liftGoals || []).filter(g => !g.off)[+a.dataset.i]; if (!g) return; quickRepsRemove(g.ex, +a.dataset.j); toast(`Removed — ${dayReps(g.ex, today())} / ${g.target} today`); },
+  qReps: a => { const g = (settings().liftGoals || []).filter(g => !g.off)[+a.dataset.i]; if (!g) return; quickReps(g.ex, +a.dataset.v); const tot = dayReps(g.ex, today()); toast(tot >= g.target ? `🎉 ${tot} ${g.ex.toLowerCase()}s — goal hit!` : `${tot} / ${g.target} today`); },
   gAdd: a => { const [ex, unit] = a.dataset.v.split('|'); S.gLifts.push({ex, target:'', unit}); renderModal(); },
+  gPause: a => { const g = S.gLifts[+a.dataset.i]; g.off = !g.off; renderModal(); },
   gRm: a => { S.gLifts.splice(+a.dataset.i, 1); renderModal(); },
   gUnit: a => { S.gLifts[+a.dataset.i].unit = a.dataset.v; renderModal(); },
   gMyAdd: a => { const dr = S.gDraft; if (!dr) return; const cur = String(dr.myGoals || '').trim(), x = a.dataset.v; if (cur.toLowerCase().includes(x.toLowerCase())) return; dr.myGoals = cur ? cur.replace(/[.,;\s]+$/, '') + ', ' + x.toLowerCase() : x; renderModal(); },
@@ -2594,7 +2607,7 @@ const A = {
     st.avoidFoods = String(dr.avoidFoods || '').trim().slice(0, 200);
     st.myGoals = String(dr.myGoals || '').trim().slice(0, 500);
     if (!num(st.goalWeight)) return toast('Add your goal weight.');
-    st.liftGoals = S.gLifts.map(g => ({ex:String(g.ex || '').trim().slice(0, 40), target:num(g.target), unit:['reps','day'].includes(g.unit) ? g.unit : 'lb'})).filter(g => g.ex && g.target > 0)
+    st.liftGoals = S.gLifts.map(g => ({ex:String(g.ex || '').trim().slice(0, 40), target:num(g.target), unit:['reps','day'].includes(g.unit) ? g.unit : 'lb', ...(g.off ? {off:true} : {})})).filter(g => g.ex && g.target > 0)
       .map(g => ({...g, ex: exNames().find(n => n.toLowerCase() === g.ex.toLowerCase()) || g.ex}));
     S.setup = false; S.gDraft = null; put('settings', {...st, kind:'settings'}); toast('Goals saved 🎯'); closeModal();
   },
