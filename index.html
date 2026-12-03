@@ -448,6 +448,7 @@ input.wq{flex:0 0 66px;width:66px;text-align:center;padding:9px 4px;min-width:0}
 .wed{background:#f6f8fb;border-radius:12px;padding:10px 12px;margin:0 0 8px}.wmore{display:block;margin:16px auto 6px}.btn2.on{border-color:var(--ac);background:rgba(198,244,50,.2)}
 #hype{position:fixed;left:50%;top:26%;transform:translate(-50%,-50%) scale(.7);width:min(86vw,420px);background:#141820;color:#c6f432;border-radius:22px;padding:22px 20px;text-align:center;font-size:27px;line-height:1.2;font-weight:850;letter-spacing:-.3px;opacity:0;transition:opacity .2s,transform .28s cubic-bezier(.2,1.5,.4,1);z-index:40;pointer-events:none;box-shadow:0 18px 50px rgba(0,0,0,.35)}#hype.show{opacity:1;transform:translate(-50%,-50%) scale(1)}#hype small{display:block;font-size:14px;font-weight:650;color:#fff;opacity:.8;margin-top:8px;letter-spacing:0}
 .hyrow{display:flex;gap:8px;margin-top:12px}.hyrow>*{flex:1;text-align:center;text-decoration:none}.hyrec.on{background:#ff453a;color:#fff;border-color:#ff453a}
+.gymcol{flex:0 0 84px;display:flex;flex-direction:column;gap:6px}.gymout{border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 2px;font:inherit;font-size:12px;font-weight:700;color:inherit;white-space:nowrap}.gymout.done{color:var(--mu);font-weight:600}.shakeb{margin-top:10px}
 .gymb{flex:0 0 84px;width:84px;border:1px solid var(--line);background:#fff;border-radius:14px;padding:6px 6px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit;color:inherit;cursor:pointer}.gymb svg{width:100%;height:auto;display:block}.gymb span{font-size:10.5px;font-weight:700;color:var(--mu);white-space:nowrap}.gymb.in{border-color:#34c759}.gymb.in span{color:#1f9d45}.gymb.new{border-style:dashed;justify-content:center;min-height:84px;font-size:24px}
 .gymqr{background:#fff;padding:8px;max-width:min(86vw,400px);margin:4px auto 0}.gymqr svg{width:100%;height:auto;display:block}.gymcode{text-align:center;font-size:17px;letter-spacing:.04em;margin-top:6px}.gymin{text-align:center;font-weight:750;font-size:19px;margin-top:14px}
 .tdy .lsr .lsm{font-size:19px}.tdt{margin-top:14px}.tdt>div{background:#f4f6f9;border-radius:12px;padding:10px 12px}.tdt span{display:block;font-size:12.5px;color:var(--mu)}.tdt b{font-size:19px}.tdt small{font-size:12.5px;font-weight:500;color:var(--mu)}
@@ -937,6 +938,7 @@ VIEWS.today = () => {
     <div class="lsring" style="background:conic-gradient(rgb(var(--lc)) ${v * 36}deg, rgba(var(--lc),.15) 0)"><div><b>${v % 1 ? v.toFixed(1) : v}</b><span>/10</span></div>${sc.bonus ? `<em class="lsbon">+${sc.bonus}</em>` : ''}</div>
     <div class="lsr"><div class="lsk">${fmtDate(d, {weekday:'long', month:'short', day:'numeric'})}</div><div class="lsm">${rows.length} done${todo.length ? `, ${todo.length} to go` : ' — everything ticked 🏆'}</div></div>${d === today() ? gymTile(d) : ''}</div>
     <div class="grid2 tdt"><div class="tap" data-a="tab" data-v="food"><span>Calories</span><b>${fmt(tot.cal)}<small> / ${fmt(st.calTarget)}</small></b></div><div class="tap" data-a="tab" data-v="food"><span>Protein</span><b>${fmt(tot.p)} g<small> / ${fmt(st.proteinTarget)}</small></b></div></div>
+    <button class="btn2 full shakeb" data-a="shake">🥤 Protein shake · 35 g protein</button>
     <div class="wsec">Done ${d === today() ? 'today' : 'this day'}</div>
     ${rows.length ? rows.map(r => { const arm = r.del && S.dnArm === r.del; return `<div class="dn tap ${arm ? 'arm' : ''}" data-a="lsGo" data-v="${r.tab}">${r.del ? `<button class="dnx" data-a="dnDel" data-k="${esc(r.del)}" aria-label="Remove ${esc(r.a)}">${arm ? '✕' : '✓'}</button>` : '<i>✓</i>'}<div><b>${esc(r.a)}</b>${arm ? '<em class="armt">Tap ✕ again to remove it</em>' : r.b ? `<em>${esc(r.b)}</em>` : ''}</div><span>${esc(r.v)}</span></div>`; }).join('') + `<div class="note">Logged something by mistake? Tap its green tick to remove it.</div>` : `<div class="empty">Nothing logged yet. Start with the buttons below.</div>`}
     ${todo.length ? `<div class="wsec">Still to do</div><div class="chips">${todo.map(t => `<button class="chip" data-a="lsGo" data-v="${t.tab}">${t.ic} ${esc(t.l)}</button>`).join('')}</div>` : ''}
@@ -1571,7 +1573,7 @@ function todayDone(d){
   const add = (a, b, v, tab, del) => rows.push({a, b, v, tab, del}), need = (ic, l, tab) => todo.push({ic, l, tab});
   const w = S.docs.get('w_' + d); if (w && num(w.waist) > 0) add('Waist', '', `${w.waist}″`, 'body', 'waist');
   if (w && num(w.lbs) > 0) add('Weigh-in', w.src === 'scale' ? 'From your scale' : '', `${round(num(w.lbs), 1)} lb`, 'body', 'weight'); else need('⚖️', 'Weigh-in', 'body');
-  if (num(day.gymIn)) add('Gym check-in', '', gymTime(day.gymIn), 'gym', 'gym');
+  if (num(day.gymIn)) { const gm = num(day.gymOut) > day.gymIn ? Math.round((day.gymOut - day.gymIn) / 6e4) : 0; add(gm ? 'Gym' : 'Gym check-in', gm ? `${gymTime(day.gymIn)} – ${gymTime(day.gymOut)}` : '', gm ? durTxt(gm) : gymTime(day.gymIn), 'gym', 'gym'); }
   const sl = S.docs.get('s_' + d), stot = sleepTotal(d);
   if (stot) add('Sleep', sl && sl.cpap ? 'From CPAP' : napMin(d) ? `incl. ${minTxt(napMin(d))} nap` : '', `${round(stot, 1)} hrs`, 'body', 'sleep'); else need('😴', 'Sleep', 'body');
   const foods = all('food').filter(f => f.date === d), skip = day.skip || [];
@@ -1605,7 +1607,7 @@ function dnRemove(k, d){
   else if (t === 'rec') { const x = day(); x.rec = (x.rec || []).filter(r => r.t !== arg); put('d_' + d, x); }
   else if (t === 'steps') { if (S.docs.has('steps_' + d)) del('steps_' + d); const x = day(); if (x.steps) { x.steps = 0; put('d_' + d, x); } }
   else if (t === 'bike') { const x = day(); x.bike = []; put('d_' + d, x); }
-  else if (t === 'gym') { const x = day(); x.gymIn = 0; put('d_' + d, x); }
+  else if (t === 'gym') { const x = day(); x.gymIn = 0; x.gymOut = 0; put('d_' + d, x); }
 }
 /* ---------- hype: big lines on screen + your own voice clips when you tick an exercise; playlist button ---------- */
 const HYPE_LINES = ['You’re doing so good.', 'Wow. Look at what you’re doing now.', 'I can’t believe you’re pushing this much.', 'Lightweight, baby.', 'That’s how it’s done.', 'One more down. Keep going.'];
@@ -1675,8 +1677,14 @@ function gymQR(code){ try { const q = qrcode(0, 'M'); q.addData(code); q.make();
     return `<svg viewBox="0 0 ${n + 4} ${n + 4}" shape-rendering="crispEdges" role="img" aria-label="Gym pass QR code"><rect width="100%" height="100%" fill="#fff"/><path d="${p}" fill="#000"/></svg>`; } catch(e) { console.error(e); return ''; } }
 function gymTile(d){ const code = gymCode(), at = num((S.docs.get('d_' + d) || {}).gymIn);
   if (!code) return `<button class="gymb new" data-a="gym" aria-label="Add your gym pass">＋<span>Gym pass</span></button>`;
-  return `<button class="gymb ${at ? 'in' : ''}" data-a="gym" aria-label="Show gym pass">${gymQR(code)}<span>${at ? '✓ ' + gymTime(at) : 'Gym check-in'}</span></button>`; }
-function gymStamp(force){ const t = today(), x = dayDoc(t); if (num(x.gymIn) && !force) return; x.gymIn = Date.now(); put('d_' + t, x); }
+  const out = num((S.docs.get('d_' + d) || {}).gymOut);
+  return `<div class="gymcol"><button class="gymb ${at ? 'in' : ''}" data-a="gym" aria-label="Show gym pass">${gymQR(code)}<span>${at ? '✓ ' + gymTime(at) : 'Gym check-in'}</span></button>${at ? `<button class="gymout ${out ? 'done' : ''}" data-a="gymOut">${out ? 'Out ' + gymTime(out) : '🚪 Leaving'}</button>` : ''}</div>`; }
+function gymHM(ts){ const t = new Date(num(ts)); return String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0'); }
+/* gym in/out times fill the workout's Started / Finished so they never need typing */
+function gymSyncWo(){ const t = today(), day = S.docs.get('d_' + t) || {}, w = dayWorkout(t); if (!w || !num(day.gymIn)) return;
+  const start = gymHM(day.gymIn), end = num(day.gymOut) ? gymHM(day.gymOut) : w.end || ''; if (w.start === start && (w.end || '') === end) return;
+  if (S.wo && S.wo.id === w.id) { S.wo.start = start; S.wo.end = end; } put(w.id, {...w, start, end}); }
+function gymStamp(force){ const t = today(), x = dayDoc(t); if (num(x.gymIn) && !force) return; x.gymIn = Date.now(); if (num(x.gymOut) && x.gymOut < x.gymIn) x.gymOut = 0; put('d_' + t, x); gymSyncWo(); }
 MODALS.gym = () => { const code = gymCode(), at = num((S.docs.get('d_' + today()) || {}).gymIn);
   if (!code || S.gymEdit) return `<div class="sh"><b>Gym pass</b><button class="btn2" data-a="closeModal">Close</button></div>
     <label class="f">Code under the QR in your gym app</label><input id="gymIn" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="e.g. @1ABC23DEF45GH" value="${esc(code)}">
@@ -2163,7 +2171,7 @@ function newWorkout(fromLast){
 }
 function openWorkout(id){ const w = S.docs.get(id); if (!w) return; S.woId = id; S.wo = JSON.parse(JSON.stringify(w)); openModal('workout'); }
 function saveWo(delay = 1200){ if (!S.wo) return; if (!(S.wo.name || (S.wo.exercises||[]).length || S.wo.notes || (S.wo.parts||[]).length || S.wo.start)) return; const {desc, busy, ...w} = S.wo; put(S.woId, w, delay); }
-function finishWo(){ const w = S.wo; S.showOther = false; if (w && !w.name && (w.parts||[]).length) w.name = autoName(w.parts); if (w && w.start && !w.end && w.date === today() && (w.exercises.length || (w.parts||[]).length)) { w.end = nowHM(); toast(`Workout time: ${durTxt(woMins(w))}`); } if (listening && S.dict) S.dict.stop().catch(()=>{}); saveWo(0); S.wo = null; closeModal(); }
+function finishWo(){ const w = S.wo; S.showOther = false; if (w && !w.name && (w.parts||[]).length) w.name = autoName(w.parts); if (w && w.start && !w.end && w.date === today() && (w.exercises.length || (w.parts||[]).length)) { w.end = nowHM(); toast(`Workout time: ${durTxt(woMins(w))}`); } if (listening && S.dict) S.dict.stop().catch(()=>{}); if (w && w.date === today()) { const gd = S.docs.get('d_' + w.date) || {}; if (num(gd.gymIn)) { w.start = gymHM(gd.gymIn); if (num(gd.gymOut)) w.end = gymHM(gd.gymOut); } } saveWo(0); S.wo = null; closeModal(); }
 MODALS.workout = () => {
   const w = S.wo;
   w.parts = w.parts || [];
@@ -2611,6 +2619,8 @@ MODALS.me = () => {
 
 /* ---------- actions ---------- */
 const A = {
+  gymOut: () => { const t = today(), x = dayDoc(t); if (!num(x.gymIn)) return; x.gymOut = Date.now(); put('d_' + t, x); gymSyncWo(); toast(`Left the gym at ${gymTime(x.gymOut)} · ${durTxt(Math.max(1, Math.round((x.gymOut - x.gymIn) / 6e4)))}`); render(); },
+  shake: () => { put('f_' + uid36(), {kind:'food', date:S.date, meal:'Snacks', name:'Protein shake', cal:140, p:35, c:0, f:0, ts:Date.now()}); toast('Shake logged · 35 g protein'); },
   hype: () => { S.hd = null; openModal('hype'); hypeLoad(); },
   hypeToggle: () => { hypeGrab(); try { hypeOn() ? localStorage.setItem(HYPEOFF, '1') : localStorage.removeItem(HYPEOFF); } catch(e) {} renderModal(); },
   hypeTest: () => { hypeGrab(); const l = String((S.hd || {}).lines || '').split('\n').map(x => x.trim()).filter(Boolean); hypeShow(l.length ? l[Math.floor(Math.random() * l.length)] : hypePick()); hypeVoice(); },
