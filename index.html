@@ -447,6 +447,8 @@ input.wq{flex:0 0 66px;width:66px;text-align:center;padding:9px 4px;min-width:0}
 .dn{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.dn>i{flex:0 0 26px;height:26px;border-radius:50%;background:#34c759;color:#fff;display:grid;place-items:center;font-style:normal;font-weight:850;font-size:13px}
 .dn>div{flex:1;min-width:0;display:flex;flex-direction:column}.dn b{font-size:15px}.dn em{font-style:normal;font-size:12.5px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dn>span{font-size:14px;color:var(--mu);white-space:nowrap}
 .qmod>.card{border:0!important;box-shadow:none!important;padding:0!important;background:none!important;margin:0}
+.wr span.wck{display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;font-size:14px}
+#ciCard .wr.on .wnm b{text-decoration:none;opacity:1}
 </style>
 </head>
 <body>
@@ -981,23 +983,7 @@ VIEWS.lift = () => {
 VIEWS.body = () => {
   const st = settings(), d = S.date, w = S.docs.get('w_'+d), lw = weightOnOrBefore(d), sl = S.docs.get('s_'+d);
   if (S.sqDate !== d) { S.sqDate = d; S.sq = sl ? num(sl.quality) : 0; }
-  let h = `<div class="card"><div class="ch"><h3>Weight</h3>${w ? `<span class="pill">${w.src === 'scale' ? '⚡ From scale' : 'Logged'}</span>` : ''}</div>${w && num(w.bf) ? `<div class="note" style="margin:-4px 0 8px">Body fat ${w.bf}% (scale estimate)</div>` : ''}
-    <div class="grid2"><div><label class="f">Weight (lb)</label><input id="bwIn" type="number" inputmode="decimal" step="0.1" placeholder="${lw ? round(lw.lbs,1) : ''}" value="${w ? esc(w.lbs) : ''}"></div>
-    <div><label class="f">Waist (in) — optional</label><input id="waistIn" type="number" inputmode="decimal" step="0.25" value="${w && w.waist ? esc(w.waist) : ''}"></div></div>
-    <button class="btn full" style="margin-top:10px" data-a="saveBody">${w ? 'Update' : 'Save'} weight</button></div>`;
-
-  h += bodyPicsCard();
-  const bed = sl ? sl.bed : '23:00', wake = sl ? sl.wake : '07:00';
-  h += `<div class="card"><div class="ch"><h3>Sleep</h3><span class="mu">Night before ${d === today() ? 'this morning' : fmtDate(d, {month:'short', day:'numeric'})}</span></div>
-    <label class="btn2 full filebtn" style="margin-bottom:10px">${S.cpapBusy ? '<span class="spin"></span> Reading your CPAP screenshot…' : '📷 From CPAP screenshot'}<input type="file" accept="image/*" data-file="cpap" ${S.cpapBusy ? 'disabled' : ''}></label>
-    ${cpapLine(sl)}
-    <div class="grid2"><div><label class="f">Went to bed</label><input id="sBed" type="time" value="${esc(bed)}"></div><div><label class="f">Woke up</label><input id="sWake" type="time" value="${esc(wake)}"></div></div>
-    <div class="sec"><label class="f">How well did you sleep?</label><div class="scale" id="sqRow">${[1,2,3,4,5].map(v => `<button class="chip ${S.sq===v?'on':''}" data-a="sq" data-v="${v}">${v}</button>`).join('')}</div></div>
-    <div class="sec"><div class="ch" style="margin-bottom:6px"><label class="f" style="margin:0">Naps</label><span class="mu">${napMin(d) ? `${minTxt(napMin(d))} · total ${round(sleepTotal(d),1)} hrs` : 'add to your sleep'}</span></div>
-    <div class="grid3">${[[20,'20 min'],[30,'30 min'],[45,'45 min'],[60,'1 hr'],[90,'1½ hrs'],[120,'2 hrs']].map(([m,l]) => `<button class="chip" data-a="nap" data-v="${m}">+ ${l}</button>`).join('')}</div>
-    ${napsOf(d).length ? `<div class="chips" style="margin-top:8px">${napsOf(d).map((n, i) => `<button class="chip napc" data-a="rmNap" data-i="${i}">😴 ${minTxt(num(n.m))} ✕</button>`).join('')}</div>` : ''}</div>
-    <button class="btn full" style="margin-top:12px" data-a="saveSleep">${sl ? 'Update' : 'Save'} sleep</button>
-    ${sl ? `<div class="note">Logged ${round(num(sl.hours),1)} hrs (target ${st.sleepTarget}).</div>` : ''}</div>`;
+  let h = checkInCard(d) + bodyPicsCard();
 
   const ws = all('weight').filter(x => num(x.lbs) > 0).sort(byDate).reverse().slice(0, 14);
   h += `<div class="card"><div class="ch"><h3>Recent weigh-ins</h3></div>${ws.length ? `<div class="list">${ws.map((x, i) => { const prev = ws[i+1]; const c = prev ? round(num(x.lbs) - num(prev.lbs), 1) : null; return `<div class="it"><div class="main"><div class="nm">${round(num(x.lbs),1)} lb${x.waist ? ` · ${esc(x.waist)}" waist` : ''}</div><div class="sm">${fmtDate(x.date)}${c !== null ? ` · ${c > 0 ? '+' : ''}${c}` : ''}</div></div><button class="x" data-a="delDoc" data-id="${esc(x.id)}">Remove</button></div>`; }).join('')}</div>` : '<div class="empty">No weigh-ins yet.</div>'}</div>`;
@@ -1005,7 +991,7 @@ VIEWS.body = () => {
   const sdays = [...new Set([...all('sleep').map(x => x.date), ...all('daily').filter(x => (x.naps || []).length).map(x => x.date)])].sort().reverse().slice(0, 10);
   h += `<div class="card"><div class="ch"><h3>Recent sleep</h3></div>${sdays.length ? `<div class="list">${sdays.map(dd => { const x = S.docs.get('s_'+dd), nm = napMin(dd);
     const top = x ? `${round(num(x.hours),1)} hrs night${nm ? ` + ${minTxt(nm)} nap${napsOf(dd).length > 1 ? 's' : ''}` : ''}` : `${minTxt(nm)} nap${napsOf(dd).length > 1 ? 's' : ''}`;
-    return `<div class="it"><div class="main"><div class="nm">${top}${x && num(x.quality) ? ` · ${'★'.repeat(num(x.quality))}` : ''}</div><div class="sm">${fmtDate(dd)}${x ? ` · ${esc(x.bed)} → ${esc(x.wake)}` : ''} · total ${round(sleepTotal(dd),1)} hrs</div></div>${x ? `<button class="x" data-a="delDoc" data-id="s_${esc(dd)}">Remove</button>` : ''}</div>`; }).join('')}</div>` : '<div class="empty">No sleep logged yet.</div>'}</div>`;
+    return `<div class="it"><div class="main"><div class="nm">${top}${x && num(x.quality) ? ` · ${'★'.repeat(num(x.quality))}` : ''}</div><div class="sm">${fmtDate(dd)}${x && x.bed && x.wake ? ` · ${esc(x.bed)} → ${esc(x.wake)}` : ''} · total ${round(sleepTotal(dd),1)} hrs</div></div>${x ? `<button class="x" data-a="delDoc" data-id="s_${esc(dd)}">Remove</button>` : ''}</div>`; }).join('')}</div>` : '<div class="empty">No sleep logged yet.</div>'}</div>`;
   return h;
 };
 
@@ -1565,7 +1551,8 @@ function woRecSet(k, mins, toggle){
 function todayDone(d){
   const st = settings(), day = S.docs.get('d_' + d) || {}, rows = [], todo = [], sick = !!day.sick;
   const add = (a, b, v, tab) => rows.push({a, b, v, tab}), need = (ic, l, tab) => todo.push({ic, l, tab});
-  const w = S.docs.get('w_' + d); if (w) add('Weigh-in', w.src === 'scale' ? 'From your scale' : '', `${round(num(w.lbs), 1)} lb`, 'body'); else need('⚖️', 'Weigh-in', 'body');
+  const w = S.docs.get('w_' + d); if (w && num(w.waist) > 0) add('Waist', '', `${w.waist}″`, 'body');
+  if (w && num(w.lbs) > 0) add('Weigh-in', w.src === 'scale' ? 'From your scale' : '', `${round(num(w.lbs), 1)} lb`, 'body'); else need('⚖️', 'Weigh-in', 'body');
   const sl = S.docs.get('s_' + d), stot = sleepTotal(d);
   if (stot) add('Sleep', sl && sl.cpap ? 'From CPAP' : napMin(d) ? `incl. ${minTxt(napMin(d))} nap` : '', `${round(stot, 1)} hrs`, 'body'); else need('😴', 'Sleep', 'body');
   const foods = all('food').filter(f => f.date === d), skip = day.skip || [];
@@ -1582,8 +1569,8 @@ function todayDone(d){
   else if (sick) add('Recovering', 'Rest counts today', '🤒', 'lift'); else if (day.off) add('Rest day', '', '😴', 'lift'); else need('🏋️', 'Workout', 'lift');
   REC.forEach(([k, ic, lbl]) => { const m = recOf(d).filter(r => r.t === k).reduce((a, r) => a + num(r.m), 0); if (m) add(lbl, '', `${m} min`, 'recCard'); });
   if (!recOf(d).length && !sick) need('🧖', 'Sauna, cold or meditation', 'recCard');
-  const sT = num(st.dailySteps), s = stepsOf(d); if (sT ? s >= sT : s > 0) add('Steps', sT ? 'Goal hit' : '', fmt(s), 'moveCard'); else if (sT && !sick) need('🚶', `Steps ${fmt(s)} / ${fmt(sT)}`, 'moveCard');
-  const bT = num(st.bikeMin), bm = bikeOf(d); if (bm && bm >= bT) add('Bike', bT ? 'Goal hit' : '', `${bm} min`, 'moveCard'); else if (bT && !sick) need('🚴', `Bike ${bm} / ${bT} min`, 'moveCard');
+  const sT = num(st.dailySteps), s = stepsOf(d); if (sT ? s >= sT : s > 0) add('Steps', sT ? 'Goal hit' : '', fmt(s), 'moveCard'); else if (sT && !sick && d === today()) need(hasAutoSteps() ? '🚶' : '⚡', hasAutoSteps() ? `Steps ${fmt(s)} / ${fmt(sT)}` : 'Set up automatic steps', hasAutoSteps() ? 'moveCard' : 'autoSteps');
+  const bT = num(st.bikeMin), bm = bikeOf(d); if (bm) add('Bike', '', `${bm} min`, 'moveCard');
   (st.liftGoals || []).filter(g => !g.off && g.unit === 'day').forEach(g => { const r = dayReps(g.ex, d); if (r >= num(g.target)) add(`${g.ex}s`, 'Daily goal hit', `${r}`, 'goalsCard'); else if (!sick) need('💯', `${g.ex}s ${r} / ${g.target}`, 'goalsCard'); });
   if (d === today() && photoDue()) need('📸', 'Weekly photo', 'bpCard');
   return {rows, todo};
@@ -1592,6 +1579,36 @@ MODALS.quick = () => {
   const k = S.quick, body = k === 'moveCard' ? (moveCard(S.date) || '<div class="empty">Set a steps or bike goal in My goals first.</div>') : k === 'recCard' ? recoveryCard(S.date) : goalsCard();
   return `<div class="sh"><b>${k === 'moveCard' ? 'Steps and bike' : k === 'recCard' ? 'Recovery' : 'My goals'}</b><button class="btn" data-a="closeModal">Done</button></div><div class="qmod">${body}</div>`;
 };
+/* ---------- Body tab: morning check-in (weight, waist, sleep in one list) ---------- */
+function checkInCard(d){
+  const st = settings(), w = S.docs.get('w_' + d), lw = weightOnOrBefore(d), sl = S.docs.get('s_' + d);
+  const lastWaist = all('weight').filter(x => num(x.waist) > 0 && x.date <= d).sort(byDate).pop();
+  const hasW = w && num(w.lbs) > 0, hasWa = w && num(w.waist) > 0, hasS = sl && num(sl.hours) > 0, n = [hasW, hasWa, hasS].filter(Boolean).length;
+  const row = (on, name, sub, key, val, ph, unit, step) => `<div class="wr ${on ? 'on' : ''}"><span class="wck">✓</span><div class="wnm"><b>${name}</b><em>${sub}</em></div>
+    <input class="wq" type="number" inputmode="decimal" step="${step}" data-mc="${key}" value="${esc(val)}" placeholder="${esc(ph)}" aria-label="${name}"><span class="wu">${unit}</span></div>`;
+  let h = `<div class="card" id="ciCard"><div class="ch"><h3>Morning check-in</h3><span class="mu">${n} of 3 logged</span></div>
+    <div class="wbar"><i style="width:${n / 3 * 100}%"></i></div>
+    ${row(hasW, 'Weight', hasW ? (w.src === 'scale' ? 'From your scale' : 'Logged') + (num(w.bf) ? ` · body fat ${w.bf}%` : '') : lw ? `Last: ${round(lw.lbs, 1)} lb · ${bpDay(lw.date)}` : 'Morning, before eating', 'weight', hasW ? w.lbs : '', lw ? round(lw.lbs, 1) : '0', 'lb', '0.1')}
+    ${row(hasWa, 'Waist', hasWa ? 'Logged' : lastWaist ? `Last: ${lastWaist.waist}″ · ${bpDay(lastWaist.date)}` : 'At your belly button, relaxed', 'waist', hasWa ? w.waist : '', lastWaist ? lastWaist.waist : '0', 'in', '0.25')}
+    ${row(hasS, 'Sleep', hasS ? (sl.cpap ? `From CPAP${sl.cpap.ahi != null ? ` · AHI ${sl.cpap.ahi}` : ''}${sl.cpap.mask ? ` · mask ${esc(sl.cpap.mask)}` : ''}` : 'Logged') + (napMin(d) ? ` · + ${minTxt(napMin(d))} nap` : '') : `Last night · goal ${st.sleepTarget} hrs`, 'sleep', hasS ? round(num(sl.hours), 2) : '', String(st.sleepTarget || 8), 'hrs', '0.25')}
+    <div class="note">Type a number and it saves by itself.</div>
+    <div class="grid2" style="margin-top:10px"><label class="btn2 filebtn">${S.cpapBusy ? '<span class="spin"></span> Reading…' : '📷 CPAP screenshot'}<input type="file" accept="image/*" data-file="cpap" ${S.cpapBusy ? 'disabled' : ''}></label><button class="btn2 ${S.slMore ? 'on' : ''}" data-a="slMore">😴 Naps and times</button></div>`;
+  if (S.slMore) { const bed = sl && sl.bed ? sl.bed : '23:00', wake = sl && sl.wake ? sl.wake : '07:00';
+    h += `<div class="wed" style="margin-top:10px"><label class="f">Add a nap</label><div class="grid3">${[[20,'20 min'],[30,'30 min'],[45,'45 min'],[60,'1 hr'],[90,'1½ hrs'],[120,'2 hrs']].map(([m,l]) => `<button class="chip" data-a="nap" data-v="${m}">+ ${l}</button>`).join('')}</div>
+      ${napsOf(d).length ? `<div class="chips" style="margin-top:8px">${napsOf(d).map((x, i) => `<button class="chip napc" data-a="rmNap" data-i="${i}">😴 ${minTxt(num(x.m))} ✕</button>`).join('')}</div>` : ''}
+      <div class="grid2 sec"><div><label class="f">Went to bed</label><input id="sBed" type="time" value="${esc(bed)}"></div><div><label class="f">Woke up</label><input id="sWake" type="time" value="${esc(wake)}"></div></div>
+      <div class="sec"><label class="f">How well did you sleep?</label><div class="scale" id="sqRow">${[1,2,3,4,5].map(v => `<button class="chip ${S.sq===v?'on':''}" data-a="sq" data-v="${v}">${v}</button>`).join('')}</div></div>
+      <button class="btn2 full sec" data-a="saveSleep">Save bed and wake times</button></div>`; }
+  return h + `</div>`;
+}
+function mcSave(t){
+  const d = S.date, k = t.dataset.mc, v = num(t.value);
+  if (k === 'sleep') { if (!(v > 0 && v <= 24)) return; const old = S.docs.get('s_' + d) || {}, same = Math.abs(num(old.hours) - v) < 0.05;
+    put('s_' + d, {...old, kind:'sleep', date:d, hours:round(v, 2), bed:old.bed || '', wake:old.wake || '', quality:old.quality || 0, ...(same ? {} : {cpap:undefined, src:'manual'})}); return toast(`Sleep saved — ${round(v, 1)} hrs`); }
+  const old = S.docs.get('w_' + d) || {};
+  if (k === 'weight') { if (!(v >= 60 && v <= 700)) return t.value ? toast('That weight looks off.') : null; put('w_' + d, {...old, kind:'weight', date:d, lbs:round(v, 1), src:'manual'}); return toast('Weight saved'); }
+  if (k === 'waist') { if (!(v >= 15 && v <= 80)) return t.value ? toast('That waist number looks off.') : null; put('w_' + d, {...old, kind:'weight', date:d, waist:round(v, 2)}); return toast(`Waist saved — ${round(v, 2)}″`); }
+}
 function addonsCard(){
   const list = []; myPlans().forEach((p, pi) => (p.addons || []).forEach((a, ai) => list.push({pi, ai, a})));
   if (!list.length) return '';
@@ -1652,7 +1669,7 @@ function logScore(d){
   const hasSets = !!(w && (w.exercises || []).some(e => exCounts(e) && (e.sets || []).some(x => num(x.r) > 0 || num(x.w) > 0 || num(x.m) > 0)));
   const sk = day.skip || [], ate = m => foods.some(f => f.meal === m) || sk.includes(m) ? 1 : 0, sick = !!day.sick, rest = day.off || sick;
   const items = [
-    {k:'Weigh-in', ic:'⚖️', pts:1, got:S.docs.has('w_' + d) ? 1 : 0, tab:'body'},
+    {k:'Weigh-in', ic:'⚖️', pts:1, got:num((S.docs.get('w_' + d) || {}).lbs) > 0 ? 1 : 0, tab:'body'},
     {k:'Breakfast', ic:'🍳', pts:1, got:ate('Breakfast'), tab:'food'},
     {k:'Lunch', ic:'🥪', pts:1, got:ate('Lunch'), tab:'food'},
     {k:'Dinner', ic:'🍽️', pts:1, got:ate('Dinner'), tab:'food'},
@@ -1661,8 +1678,7 @@ function logScore(d){
     {k:'Sets & reps', ic:'📝', pts:1, got:rest || hasSets ? 1 : 0, tab:'lift'},
   ];
   if (dayGoals.length) items.push({k:dayGoals.map(g => g.ex).join(' / '), ic:'💯', pts:1, got:sick || dayGoals.some(g => dayReps(g.ex, d) > 0) ? 1 : 0, tab:'goalsCard'});
-  if (num(st.dailySteps)) items.push({k:'Steps', ic:'🚶', pts:1, got:sick || stepsOf(d) > 0 ? 1 : 0, tab:'moveCard'});
-  if (num(st.bikeMin)) items.push({k:'Bike', ic:'🚴', pts:1, got:sick || bikeOf(d) > 0 ? 1 : 0, tab:'moveCard'});
+  if (num(st.dailySteps) && (hasAutoSteps() || stepsOf(d) > 0)) items.push({k:'Steps', ic:'🚶', pts:1, got:sick || stepsOf(d) > 0 ? 1 : 0, tab:'moveCard'});
   const recTypes = new Set(recOf(d).map(x => x.t)).size;
   items.push({k:'Recovery', ic:'🧖', pts:1, got:sick || recTypes ? 1 : 0, tab:'recCard'});
   const req = items.filter(x => !x.bonus), max = req.reduce((a, x) => a + x.pts, 0), got = req.reduce((a, x) => a + x.got, 0);
@@ -1681,7 +1697,7 @@ function logScoreCard(d){
 }
 /* ---------- body photos (private: stored in your own docs, never shared with crew unless you post one) ---------- */
 const POSES = [['front','Front'],['side','Side'],['back','Back']];
-const BPVIEWS = [['cmp','Before / After'],['lapse','Time-lapse'],['months','Months'],['notes','Notes']];
+const BPVIEWS = [['cmp','Before / After'],['lapse','Time-lapse'],['all','All photos']];
 const poseLbl = k => (POSES.find(x => x[0] === k) || ['', 'Front'])[1];
 const bpDay = d => fmtDate(d, {month:'short', day:'numeric'});
 function bodyPics(pose){ return all('bodypic').filter(p => !pose || p.pose === pose).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (a.ts || 0) - (b.ts || 0)); }
@@ -1691,10 +1707,9 @@ function bpGap(a, b){ const days = Math.round((parseYmd(b.date) - parseYmd(a.dat
 function photoDue(){ const ps = bodyPics(); if (!ps.length) return 0; const days = Math.round((parseYmd(today()) - parseYmd(ps[ps.length - 1].date)) / 864e5); return days >= 7 ? days : 0; }
 function bodyPicsCard(){
   const pose = S.bpPose || 'front', [first, last, ps] = bpPair(pose), lbl = poseLbl(pose).toLowerCase(), due = photoDue();
-  const view = ps.length < 2 ? 'one' : (S.bpView || 'cmp');
+  const view = ps.length < 2 ? 'one' : (BPVIEWS.some(v => v[0] === S.bpView) ? S.bpView : 'cmp');
   const cap = p => `<div class="bpc"><b>${bpDay(p.date)}</b>${weightNear(p.date) ? ` · ${weightNear(p.date)} lb` : ''}</div>`;
   let h = `<div class="card" id="bpCard"><div class="ch"><h3>Body photos</h3><span class="mu">🔒 only you see these</span></div>
-    ${due ? `<div class="bpdue">📸 Photo day — your last one was ${due} days ago</div>` : ''}
     <div class="chips">${POSES.map(([k, l]) => `<button class="chip ${pose === k ? 'on' : ''}" data-a="bpPose" data-v="${k}">${l}${bodyPics(k).length ? ` · ${bodyPics(k).length}` : ''}</button>`).join('')}</div>`;
   if (ps.length >= 2) h += `<div class="bpseg">${BPVIEWS.map(([k, l]) => `<button class="${view === k ? 'on' : ''}" data-a="bpView" data-v="${k}">${l}</button>`).join('')}</div>`;
 
@@ -1703,10 +1718,8 @@ function bodyPicsCard(){
       : `<div class="empty">Take a ${lbl} photo now. Same spot, same light, same time of day (morning works best) so the changes are real.</div>`;
   } else if (view === 'cmp') {
     const ai = S.docs.get('bpai_' + pose);
-    h += `<div class="bps" style="--x:50%"><img src="${last.img}" alt=""><img class="top" src="${first.img}" alt=""><i></i>
-        <span class="tl"><b>${bpDay(first.date)}</b>${weightNear(first.date) ? ` · ${weightNear(first.date)} lb` : ''}</span><span class="tr"><b>${bpDay(last.date)}</b>${weightNear(last.date) ? ` · ${weightNear(last.date)} lb` : ''}</span>
-        <input type="range" min="0" max="100" value="50" data-bps="1" aria-label="Slide to compare"></div>
-      <div class="note" style="text-align:center">◀ slide ▶ · ${bpGap(first, last)}</div>
+    h += `<div class="bpcmp"><div class="tap" data-a="bpOpen" data-id="${esc(first.id)}"><img src="${first.img}" alt="">${cap(first)}</div><div class="tap" data-a="bpOpen" data-id="${esc(last.id)}"><img src="${last.img}" alt="">${cap(last)}</div></div>
+      <div class="note" style="text-align:center">${bpGap(first, last)}${ps.length > 2 ? ' · open a photo in All photos to use it as your “before”' : ''}</div>
       <div class="grid2 sec">${S.sample ? `<button class="btn2" data-a="bpAi" ${S.bpBusy ? 'disabled' : ''}>${S.bpBusy ? '<span class="spin"></span> Comparing…' : '✨ What’s changed?'}</button>` : ''}<button class="btn2" data-a="bpShare">📣 Share with crew</button></div>`;
     if (ai && ai.firstId === first.id && ai.lastId === last.id) h += `<div class="sec"><div style="font-weight:650">${esc(ai.summary)}</div>${(ai.changes || []).map(x => `<div class="insi">${esc(x)}</div>`).join('')}${ai.tip ? `<div class="insi" style="border-left:3px solid var(--ac)">👉 ${esc(ai.tip)}</div>` : ''}</div>`;
   } else if (view === 'lapse') {
@@ -1714,17 +1727,12 @@ function bodyPicsCard(){
     h += `<div class="bpl"><img id="bplImg" src="${p.img}" alt=""><div class="bpc" id="bplCap"><b>${bpDay(p.date)}</b>${weightNear(p.date) ? ` · ${weightNear(p.date)} lb` : ''}</div><div class="bplbar"><i id="bplBar" style="width:${(i + 1) / ps.length * 100}%"></i></div></div>
       <button class="btn full sec" data-a="bpPlay" id="bplBtn">${S.bpTimer ? '⏸ Pause' : '▶ Play time-lapse'}</button>
       <div class="note" style="text-align:center">${ps.length} photos · ${bpGap(ps[0], last)}</div>`;
-  } else if (view === 'months') {
-    const byM = new Map(); ps.forEach(p => byM.set(p.date.slice(0, 7), p));
-    h += `<div class="bpgrid">${[...byM.values()].map(p => `<div class="tap" data-a="bpOpen" data-id="${esc(p.id)}"><img src="${p.img}" alt="" loading="lazy"><div class="bpc"><b>${fmtDate(p.date, {month:'short'})}</b>${weightNear(p.date) ? ` · ${weightNear(p.date)}` : ''}</div></div>`).join('')}</div>
-      <div class="note">The last photo from each month. Tap one to open it.</div>`;
   } else {
-    h += `<div class="bptl">${ps.slice().reverse().map(p => { const idx = ps.indexOf(p), prev = ps[idx - 1];
-      return `<div class="bpn"><img class="tap" data-a="bpOpen" data-id="${esc(p.id)}" src="${p.img}" alt="" loading="lazy"><div><div class="nm">${bpDay(p.date)}${weightNear(p.date) ? ` · ${weightNear(p.date)} lb` : ''}</div>
-        ${prev ? `<div class="sm">${bpGap(prev, p).replace(' apart', ' after the last one')}</div>` : '<div class="sm">Starting point</div>'}
-        ${p.note ? `<div class="bpnote">${esc(p.note)}</div>` : prev && S.sample ? `<button class="chip" style="margin-top:6px" data-a="bpNote" data-id="${esc(p.id)}" ${S.bpNoteBusy === p.id ? 'disabled' : ''}>${S.bpNoteBusy === p.id ? '<span class="spin"></span> Looking…' : '✨ What changed?'}</button>` : ''}</div></div>`; }).join('')}</div>`;
+    h += `<div class="bpgrid">${ps.slice().reverse().map(p => `<div class="tap" data-a="bpOpen" data-id="${esc(p.id)}"><img src="${p.img}" alt="" loading="lazy"><div class="bpc"><b>${bpDay(p.date)}</b>${weightNear(p.date) ? ` · ${weightNear(p.date)}` : ''}</div></div>`).join('')}</div>
+      <div class="note">Tap a photo to open it, read its note, set it as your “before”, or delete it.</div>`;
   }
-  h += `<div class="grid2 sec"><button class="btn" data-a="bpCam">📷 Take ${lbl} photo</button><label class="btn2 filebtn">🖼️ From library<input type="file" accept="image/*" data-file="bodypic"></label></div>`;
+  h += `<label class="btn full filebtn sec">📷 Add ${lbl} photo${due ? ` · last one ${due} days ago` : ''}<input type="file" accept="image/*" data-file="bodypic"></label>
+    <div class="note" style="text-align:center">Same mirror, same distance, phone at chest height. That’s what makes photos comparable.</div>`;
   return h + `</div>` + waistCard();
 }
 function waistCard(){
@@ -2468,7 +2476,7 @@ MODALS.me = () => {
 
 /* ---------- actions ---------- */
 const A = {
-  lsGo: a => { const v = a.dataset.v; if (v === 'moveCard' || v === 'recCard' || v === 'goalsCard') { S.quick = v; return openModal('quick'); } if (v === 'bpCard') { S.tab = 'body'; render(); const el = document.getElementById(v); if (el) el.scrollIntoView({block:'start'}); return; }
+  lsGo: a => { const v = a.dataset.v; if (v === 'autoSteps') return openModal('autoSteps'); if (v === 'moveCard' || v === 'recCard' || v === 'goalsCard') { S.quick = v; return openModal('quick'); } if (v === 'bpCard') { S.tab = 'body'; render(); const el = document.getElementById(v); if (el) el.scrollIntoView({block:'start'}); return; }
     if (v.endsWith('Card')) { const el = document.getElementById(v); if (el) el.scrollIntoView({behavior:'smooth', block:'start'}); return; } S.tab = v; render(); window.scrollTo(0,0); },
   tab: a => { S.tab = a.dataset.v; render(); window.scrollTo(0,0); },
   day: a => { const n = addDays(S.date, +a.dataset.v); if (n <= today()) { S.date = n; render(); } },
@@ -2562,6 +2570,7 @@ const A = {
   planAdd: a => { const t = PLAN_TEMPLATES.find(x => x.tid === a.dataset.v); if (!t) return; const st = settings(); if ((st.plans || []).some(p => p.tid === t.tid)) return; put('settings', {...st, kind:'settings', plans:[...(st.plans || []), JSON.parse(JSON.stringify(t))]}); closeModal(); toast(`Added ${t.name}`); },
   planGo: a => planGo(+a.dataset.p, +a.dataset.d),
   planAddon: a => { const p = myPlans()[+a.dataset.p], ad = p && (p.addons || [])[+a.dataset.x]; if (ad) { addExercises(ad.ex, '➕ ' + ad.lbl); toast(`Added ${ad.lbl}`); } },
+  slMore: () => { S.slMore = !S.slMore; render(); },
   woOpenEx: a => { const i = +a.dataset.i; S.woOpen = S.woOpen === i ? null : i; renderModal(); },
   woMore: a => { S.woMore = S.woMore === a.dataset.v ? '' : a.dataset.v; renderModal(); },
   woRec: a => { const inp = document.querySelector(`[data-rq="${a.dataset.v}"]`); woRecSet(a.dataset.v, inp && inp.value, true); renderModal(); },
@@ -2724,6 +2733,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', async e => {
   const t = e.target;
+  if (t.dataset.mc) { mcSave(t); return; }
   if (t.dataset.c === 'steps') { const d = dayDoc(S.date); d.steps = Math.max(0, Math.round(num(t.value))); put('d_'+S.date, d); }
   else if (t.dataset.c === 'notes') { const d = dayDoc(S.date); d.notes = t.value; put('d_'+S.date, d); }
   else if (t.dataset.c === 'progEx') { S.progEx = t.value; t.blur(); render(); }
