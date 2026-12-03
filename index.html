@@ -575,7 +575,7 @@ function startApp(session){
     for (const id in pending) { const j = pending[id]; if (j.op === 'set') m.set(id, j.data); else m.delete(id); }
     S.docs = m;
     const first = !S.loaded; S.loaded = true; clearTimeout(t); banner('');
-    if (first) { setTimeout(mergeDayDupes, 600); setTimeout(pauseOnce, 900); setTimeout(gutOnce, 1400); }
+    if (first) { setTimeout(mergeDayDupes, 600); setTimeout(pauseOnce, 900); setTimeout(gutOnce, 1400); setTimeout(steps8kOnce, 1900); }
     if (first && !num((S.docs.get('settings') || {}).goalWeight)) setTimeout(() => { if (!S.modal) { S.setup = true; openGoals(); } }, 1200);
     if (first && S.pendingImport) setTimeout(() => openModal('importOld'), 300);
     scheduleRender(); scheduleCrewSync();
@@ -1674,6 +1674,10 @@ function pauseOnce(){
   const st = settings(); if (st.mig_pause1 || slugName(S.myName || '') !== 'kian' || !S.docs.has('settings')) return;
   const lg = (st.liftGoals || []).map(g => g.unit === 'day' && /^(squat|push-?up)s?$/i.test(String(g.ex).trim()) ? {...g, off:true} : g);
   put('settings', {...st, kind:'settings', liftGoals:lg, mig_pause1:true});
+}
+function steps8kOnce(){
+  const st = settings(); if (st.mig_steps8k || slugName(S.myName || '') !== 'kian' || !S.docs.has('settings')) return;
+  put('settings', {...st, kind:'settings', dailySteps:8000, mig_steps8k:true});
 }
 function gutOnce(){
   const st = settings(); if (st.mig_gut1 || slugName(S.myName || '') !== 'kian' || !S.docs.has('settings')) return;
