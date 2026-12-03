@@ -437,7 +437,7 @@ main > .card:not(.sb):not(.ai):nth-of-type(5n+5){--t:#d9541f}
 .wkex div{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid rgba(0,0,0,.07);font-size:14.5px}.wkex div:first-child{border-top:0}.wkex em{font-style:normal;color:var(--mu);white-space:nowrap}
 .wkr{display:grid;grid-template-columns:40px 1fr 22px;gap:8px;align-items:baseline;padding:7px 4px;border-top:1px solid var(--line);font-size:13.5px}.wkr:first-child{border-top:0}.wkr span{color:var(--mu);line-height:1.35}.wkr.cur{background:rgba(198,244,50,.14);border-radius:8px}.wkr i{font-style:normal;color:#34c759;font-weight:850}
 .lgp{grid-column:1/-1;justify-self:start;background:none;border:0;color:var(--blue);font-size:13px;font-weight:650;padding:2px 0}.lgoff input,.lgoff .lgu{opacity:.45}
-.wsub{font-size:12.5px;color:var(--mu);font-weight:650}.wbar{height:8px;border-radius:4px;background:#eef0f4;overflow:hidden;margin-top:4px}.wbar i{display:block;height:100%;background:#34c759;transition:width .25s}.wcnt{font-size:13px;color:var(--mu);margin-top:5px}
+.wsub{font-size:12.5px;color:var(--mu);font-weight:650}.wbar{height:8px;border-radius:4px;background:#eef0f4;overflow:hidden;margin-top:4px}.wbar i{display:block;height:100%;background:#34c759;transition:width .25s}.wcnt{font-size:13px;color:var(--mu);margin-top:5px}.wfin{display:flex;align-items:center;gap:6px;margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(52,199,89,.12);font-size:14px}.wfin .lnk{margin-left:auto}.wskip{font-size:13px;color:var(--mu);padding:8px 0 2px}.wfinbtn{margin-top:14px}
 .wsec{font-size:12.5px;font-weight:700;color:var(--mu);margin:18px 0 2px}
 .wr{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
 .wck{flex:0 0 32px;width:32px;height:32px;border-radius:50%;border:2px solid #c3cad6;background:none;color:transparent;font-size:16px;font-weight:850;padding:0}
@@ -584,7 +584,7 @@ function startApp(session){
     for (const id in pending) { const j = pending[id]; if (j.op === 'set') m.set(id, j.data); else m.delete(id); }
     S.docs = m;
     const first = !S.loaded; S.loaded = true; clearTimeout(t); banner('');
-    if (first) { setTimeout(mergeDayDupes, 600); setTimeout(pauseOnce, 900); setTimeout(gutOnce, 1400); setTimeout(steps8kOnce, 1900); setTimeout(musicOnce, 2400); }
+    if (first) { setTimeout(mergeDayDupes, 600); setTimeout(pauseOnce, 900); setTimeout(gutOnce, 1400); setTimeout(steps8kOnce, 1900); setTimeout(musicOnce, 2400); setTimeout(unmixOnce, 2900); }
     if (first && !num((S.docs.get('settings') || {}).goalWeight)) setTimeout(() => { if (!S.modal) { S.setup = true; openGoals(); } }, 1200);
     if (first && S.pendingImport) setTimeout(() => openModal('importOld'), 300);
     scheduleRender(); scheduleCrewSync();
@@ -1497,7 +1497,7 @@ function planCard(){
   return ps.map((p, pi) => `<div class="card"><div class="ch"><h3>📋 ${esc(p.name)}</h3><button class="btn2" style="padding:6px 11px" data-a="planMenu" data-v="${pi}">•••</button></div>
     <div class="plandays">${p.days.map((d, di) => `<button class="planday ${d.lbl === wd ? 'today' : ''}" data-a="planGo" data-p="${pi}" data-d="${di}"><b>${esc(d.lbl)}</b><span>${d.ex.map(e => esc(e[0])).join(' · ')}</span></button>`).join('')}</div>
     ${p.core ? `<div class="note">🔥 ${esc(p.core.lbl)} is added to every day: ${p.core.ex.map(e => esc(e[0])).join(', ')}.</div>` : p.daily ? `<div class="note">Every day: ${esc(p.daily.replace(/ every day/, ''))}</div>` : ''}
-    <div class="note">Tap a day to load it into ${S.date === today() ? 'today’s' : 'this day’s'} workout. You can still change anything.</div></div>`).join('') + addonsCard();
+    <div class="note">Tap ${S.date === today() ? 'today' : 'this day'} to start it. Tap any other day just to look.</div></div>`).join('') + addonsCard();
 }
 /* ---------- plan breakdown: what today's routine is, and what's left ---------- */
 const gt = e => e[3] || goalTxt(e[1], e[2], e[0]);
@@ -1535,7 +1535,8 @@ function exVal(ex){ const s = (ex.sets || [])[0] || {}; return exUnit(ex) === 'l
 function exSetVal(ex, v){ const u = exUnit(ex); if (!(ex.sets || []).length) ex.sets = [{w:'', r:''}]; ex.sets.forEach(s => { if (u === 'lb') s.w = v; else s.r = v; }); }
 const exEst = e => num(e.est) || exMin(e.name, (e.sets || []).length, ((e.sets || [])[0] || {}).r);
 function woGroups(w){ const groups = []; (w.exercises || []).forEach((ex, i) => { const k = ex.from || 'Added by you'; let g = groups.find(x => x.k === k); if (!g) groups.push(g = {k, items:[]}); g.items.push({ex, i}); }); return groups; }
-const grpLbl = k => k.replace(/^[^\w]+\s*/, '').replace(/^.* · (Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/, 'Lifts');
+const DAYFULL = {Mon:'Monday',Tue:'Tuesday',Wed:'Wednesday',Thu:'Thursday',Fri:'Friday',Sat:'Saturday',Sun:'Sunday'};
+const grpLbl = k => k.replace(/^[^\w]+\s*/, '').replace(/^.* · (Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/, (_, d) => DAYFULL[d] + ' lifts');
 function exEditor(ex, i){
   const lt = lastTimeFor(ex.name, S.woId), {best} = bestFor(ex.name), c = CARDIO.has(ex.name);
   return `<div class="wed"><div class="sm mu">${lt ? `Last (${fmtDate(lt.date, {month:'short', day:'numeric'})}): ${setsStr(lt.sets)}` : 'First time logging this'}${best ? ` · Best est. max ${round(best.e)}` : ''}</div>
@@ -1544,16 +1545,20 @@ function exEditor(ex, i){
     </table><button class="lnk" data-a="addSet" data-i="${i}">+ Add set</button><button class="lnk" style="margin-left:14px" data-a="rmEx" data-i="${i}">Remove exercise</button></div>`;
 }
 function woChecklist(w){
-  const exs = w.exercises || [], done = exs.filter(e => e.ticked).length, left = exs.reduce((a, e) => a + (e.ticked ? 0 : exEst(e)), 0);
+  const fin = !!w.finished, exs = w.exercises || [], done = exs.filter(e => e.ticked).length, left = exs.reduce((a, e) => a + (e.ticked ? 0 : exEst(e)), 0);
   const recs = ((S.docs.get('d_' + w.date) || {}).rec || []);
-  let h = exs.length ? `<div class="wbar"><i style="width:${exs.length ? done / exs.length * 100 : 0}%"></i></div><div class="wcnt">${done} of ${exs.length} done${left ? ` · about ${minsTxt(left)} left` : ' · all done 💪'}</div>` : '';
+  let h = exs.length ? `<div class="wbar"><i style="width:${fin ? 100 : exs.length ? done / exs.length * 100 : 0}%"></i></div><div class="wcnt">${fin ? `${done} done · rest skipped` : `${done} of ${exs.length} done${left ? ` · about ${minsTxt(left)} left` : ' · all done 💪'}`}</div>` : '';
+  if (fin) h += `<div class="wfin">✅ <b>Finished for today</b><button class="lnk" data-a="woFinished">Undo</button></div>`;
   woGroups(w).forEach(g => {
+    const its = fin ? g.items.filter(x => x.ex.ticked) : g.items, skipped = fin ? g.items.filter(x => !x.ex.ticked) : [];
     h += `<div class="wsec">${esc(grpLbl(g.k))}</div>`;
-    g.items.forEach(({ex, i}) => { const u = exUnit(ex), open = S.woOpen === i;
+    if (skipped.length) h += `<div class="wskip">${its.length ? 'Skipped' : 'Skipped today'}: ${skipped.map(x => esc(x.ex.name)).join(', ')}</div>`;
+    its.forEach(({ex, i}) => { const u = exUnit(ex), open = S.woOpen === i;
       h += `<div class="wr ${ex.ticked ? 'on' : ''}"><button class="wck" data-a="woTick" data-i="${i}" aria-label="Tick off ${esc(ex.name)}">✓</button>
         <button class="wnm" data-a="woOpenEx" data-i="${i}"><b>${esc(ex.name)}</b><em>${esc(ex.goal || setsStr(ex.sets) || 'Tap for sets')}</em></button>
         <input class="wq" type="number" inputmode="decimal" data-cq="${i}" value="${esc(exVal(ex))}" placeholder="${u === 'sec' ? '45' : '0'}" aria-label="${esc(ex.name)} ${u}"><span class="wu">${u}</span></div>${open ? exEditor(ex, i) : ''}`; });
   });
+  if (exs.length && !fin && exs.some(e => e.ticked) && exs.some(e => !e.ticked)) h += `<button class="btn2 full wfinbtn" data-a="woFinished">✅ Finished for today — that's all I got</button>`;
   h += `<div class="wsec">After training</div>`;
   REC.forEach(([k, ic, lbl, opts]) => { const mine = recs.filter(r => r.t === k), m = mine.reduce((a, r) => a + num(r.m), 0);
     h += `<div class="wr ${mine.length ? 'on' : ''}"><button class="wck" data-a="woRec" data-v="${k}" aria-label="Tick off ${lbl}">✓</button>
@@ -1584,8 +1589,8 @@ function todayDone(d){
   if (wo && (wo.exercises || []).length) { const mins = woMins(wo), any = wo.exercises.some(e => e.ticked);
     woGroups(wo).forEach((g, gi) => { const n = g.items.filter(x => x.ex.ticked).length, logged = g.items.some(x => exCounts(x.ex) && (x.ex.sets || []).some(s => num(s.w) > 0 || num(s.r) > 0));
       if (any ? !n : !logged) return;
-      const lbl = grpLbl(g.k); add(lbl === 'Lifts' || lbl === 'Added by you' ? 'Workout' : lbl.replace(/^Every day · /, '').replace(/^./, c => c.toUpperCase()), g.items.filter(x => !any || x.ex.ticked).map(x => x.ex.name).join(', ').slice(0, 44) + (any ? ` · ${n} of ${g.items.length}` : ''), gi === 0 && mins ? durTxt(mins) : '', 'lift', 'wo:' + g.k); });
-    if (wo.exercises.some(e => !e.ticked) && (any || !woReal(wo))) need('🏋️', `Workout ${wo.exercises.filter(e => e.ticked).length} / ${wo.exercises.length}`, 'lift');
+      const lbl = grpLbl(g.k); add(/ lifts$/.test(lbl) || lbl === 'Added by you' ? 'Workout' : lbl.replace(/^Every day · /, '').replace(/^./, c => c.toUpperCase()), g.items.filter(x => !any || x.ex.ticked).map(x => x.ex.name).join(', ').slice(0, 44) + (any ? ` · ${n} of ${g.items.length}` : ''), gi === 0 && mins ? durTxt(mins) : '', 'lift', 'wo:' + g.k); });
+    if (!wo.finished && wo.exercises.some(e => !e.ticked) && (any || !woReal(wo))) need('🏋️', `Workout ${wo.exercises.filter(e => e.ticked).length} / ${wo.exercises.length}`, 'lift');
   } else if (wo) add('Workout', (wo.parts || []).map(p => PART_LBL[p] || p).join(', '), woMins(wo) ? durTxt(woMins(wo)) : '', 'lift', 'woall');
   else if (sick) add('Recovering', 'Rest counts today', '🤒', 'lift', 'sick'); else if (day.off) add('Rest day', '', '😴', 'lift', 'off'); else need('🏋️', 'Workout', 'lift');
   REC.forEach(([k, ic, lbl]) => { const m = recOf(d).filter(r => r.t === k).reduce((a, r) => a + num(r.m), 0); if (m) add(lbl, '', `${m} min`, 'recCard', 'rec:' + k); });
@@ -1778,6 +1783,14 @@ function steps8kOnce(){
   const st = settings(); if (st.mig_steps8k || slugName(S.myName || '') !== 'kian' || !S.docs.has('settings')) return;
   put('settings', {...st, kind:'settings', dailySteps:8000, mig_steps8k:true});
 }
+/* one-time: Kian (Dec 3) — Friday's lifts got mixed into Thursday's workout from just looking; take out other-day items he never touched */
+function unmixOnce(){
+  const st = settings(); if (st.mig_unmix1 || slugName(S.myName || '') !== 'kian' || !S.docs.has('settings')) return;
+  workouts().forEach(w => { const wd = parseYmd(w.date).toLocaleDateString('en-US', {weekday:'short'});
+    const keep = (w.exercises || []).filter(e => { const m = (e.from || '').match(/ · (Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/); return !m || m[1] === wd || e.ticked || (e.sets || []).some(x => num(x.w) > 0 || num(x.r) > 0) && !e.goal; });
+    if (keep.length && keep.length < (w.exercises || []).length) put(w.id, {...w, exercises:keep}); });
+  put('settings', {...settings(), kind:'settings', mig_unmix1:true});
+}
 function gutOnce(){
   const st = settings(); if (st.mig_gut1 || slugName(S.myName || '') !== 'kian' || !S.docs.has('settings')) return;
   const plans = st.plans || [], has = t => plans.some(p => p.tid === t), tpl = t => JSON.parse(JSON.stringify(PLAN_TEMPLATES.find(x => x.tid === t)));
@@ -1785,11 +1798,24 @@ function gutOnce(){
 }
 const coreBlocks = () => { const seen = new Set(); return myPlans().filter(p => p.core).map(p => ({lbl:p.core.lbl, ex:p.core.ex.filter(e => !seen.has(e[0]) && seen.add(e[0]))})).filter(c => c.ex.length); };
 const dayMin = day => { const all_ = [...day.ex]; coreBlocks().forEach(c => c.ex.forEach(e => { if (!all_.some(d => d[0] === e[0])) all_.push(e); })); return all_.reduce((a, e) => a + exMin(e[0], e[1], e[2]), 0); };
-function planGo(pi, di){
+const WD_RX = / · (Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/;
+function planGo(pi, di, swap){
   const p = myPlans()[pi], day = p && p.days[di]; if (!day) return;
+  const wd = parseYmd(S.date).toLocaleDateString('en-US', {weekday:'short'});
+  if (day.lbl !== wd && !swap) { S.peek = {pi, di}; return openModal('planPeek'); }
+  if (swap) { const strip = w => { w.exercises = (w.exercises || []).filter(e => !(e.from && WD_RX.test(e.from) && e.from !== `${p.name} · ${day.lbl}` && !e.ticked)); return w; };
+    if (S.modal === 'workout' && S.wo) strip(S.wo); else { const ex = dayWorkout(S.date); if (ex) put(ex.id, strip(JSON.parse(JSON.stringify(ex)))); } }
   addExercises(day.ex, `${p.name} · ${day.lbl}`);
   coreBlocks().forEach(c => addExercises(c.ex, '🔥 Gut and waist'));
 }
+MODALS.planPeek = () => {
+  const {pi, di} = S.peek || {}, p = myPlans()[pi], day = p && p.days[di]; if (!day) return '';
+  const full = {Mon:'Monday',Tue:'Tuesday',Wed:'Wednesday',Thu:'Thursday',Fri:'Friday',Sat:'Saturday',Sun:'Sunday'}[day.lbl] || day.lbl;
+  return `<div class="sh"><div><div class="wsub">${esc(p.name)} · just looking</div><b>${esc(full)}</b></div><button class="btn2" data-a="closeModal">Close</button></div>
+    <div class="wkex">${day.ex.map(e => `<div><span>${esc(e[0])}</span><em>${esc(gt(e))}</em></div>`).join('')}</div>
+    <div class="note" style="margin:12px 0">This is ${esc(full)}'s workout. Looking at it doesn't add anything to today.</div>
+    <button class="btn2 full" data-a="planSwap" data-p="${pi}" data-d="${di}">Do ${esc(full)}'s workout today instead</button>`;
+};
 MODALS.plans = () => {
   const have = new Set(myPlans().map(p => p.tid));
   return `<div class="sh"><b>Workout plans</b><button class="btn2" data-a="closeModal">Close</button></div>
@@ -2730,6 +2756,8 @@ const A = {
   plans: () => openModal('plans'),
   planAdd: a => { const t = PLAN_TEMPLATES.find(x => x.tid === a.dataset.v); if (!t) return; const st = settings(); if ((st.plans || []).some(p => p.tid === t.tid)) return; put('settings', {...st, kind:'settings', plans:[...(st.plans || []), JSON.parse(JSON.stringify(t))]}); closeModal(); toast(`Added ${t.name}`); },
   planGo: a => planGo(+a.dataset.p, +a.dataset.d),
+  planSwap: a => { closeModal(); planGo(+a.dataset.p, +a.dataset.d, true); },
+  woFinished: () => { const w = S.wo; if (!w) return; w.finished = !w.finished; saveWo(0); if (w.finished) { toast('Finished for today 💪'); finishWo(); } else renderModal(); },
   planAddon: a => { const p = myPlans()[+a.dataset.p], ad = p && (p.addons || [])[+a.dataset.x]; if (ad) { addExercises(ad.ex, '➕ ' + ad.lbl); toast(`Added ${ad.lbl}`); } },
   slMore: () => { S.slMore = !S.slMore; render(); },
   dnDel: a => { const k = a.dataset.k;
