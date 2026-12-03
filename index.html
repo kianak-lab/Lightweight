@@ -1489,7 +1489,7 @@ const PLAN_TEMPLATES = [
     {lbl:'Tue', ex:[['Deadlift',3,5],['Overhead Press',4,8],['Dips',3,''],['Barbell Row',4,8]]},
     {lbl:'Thu', ex:[['Squat',4,5],['Bench Press',4,5],['Pull-up',4,'']]},
     {lbl:'Fri', ex:[['Romanian Deadlift',3,8],['Overhead Press',4,8],['Dips',3,''],['Barbell Row',4,8]]},
-  ]},
+  ], core:{lbl:'Every day · gut & waist', ex:[['Hanging Leg Raise',5,10,'10 min · sets of 10, short rests'],['Plank',3,'','3 rounds · hold 30–60 sec each'],['Pull-up',2,'','2 sets toward your daily goal'],['Stationary Bike',1,10,'10 min · steady pace']]}},
   {tid:'gut', name:'Gut burner', by:'Fat-loss conditioning + core', daily:'hit your steps · keep calories on target (this is what actually takes the belly off)', days:[
     {lbl:'Wed', ex:[['Assault Bike',1,20],['Kettlebell Swing',4,15],['Farmer Carry',4,''],['Hanging Leg Raise',3,12],['Plank',3,'']]},
     {lbl:'Sat', ex:[['Stair Climber',1,25],['Walking Lunge',3,20],['Goblet Squat',3,12],['Cable Woodchopper',3,12],['Ab Wheel',3,10]]},
@@ -1507,18 +1507,21 @@ function planCard(){
   const wd = parseYmd(S.date).toLocaleDateString('en-US', {weekday:'short'});
   return ps.map((p, pi) => `<div class="card"><div class="ch"><h3>📋 ${esc(p.name)}</h3><button class="btn2" style="padding:6px 11px" data-a="planMenu" data-v="${pi}">•••</button></div>
     <div class="plandays">${p.days.map((d, di) => `<button class="planday ${d.lbl === wd ? 'today' : ''}" data-a="planGo" data-p="${pi}" data-d="${di}"><b>${esc(d.lbl)}</b><span>${d.ex.map(e => esc(e[0])).join(' · ')}</span></button>`).join('')}</div>
-    ${p.daily ? `<div class="note">Every day: ${esc(p.daily.replace(/ every day/, ''))}</div>` : ''}
+    ${p.core ? `<div class="note">🔥 ${esc(p.core.lbl)} is added to every day: ${p.core.ex.map(e => esc(e[0])).join(', ')}.</div>` : p.daily ? `<div class="note">Every day: ${esc(p.daily.replace(/ every day/, ''))}</div>` : ''}
     <div class="note">Tap a day to load it into ${S.date === today() ? 'today’s' : 'this day’s'} workout. You can still change anything.</div></div>`).join('') + addonsCard();
 }
 /* ---------- plan breakdown: what today's routine is, and what's left ---------- */
+const gt = e => e[3] || goalTxt(e[1], e[2], e[0]);
+const exMin = (name, n, r) => CARDIO.has(name) ? num(r) || 10 : /leg raise/i.test(name) && n >= 5 ? 10 : /plank|crunch|twist|raise|wheel|woodchopper/i.test(name) ? n * 1.5 : n * 3;
+const minsTxt = m => { m = Math.round(m / 5) * 5; return m >= 60 ? `${Math.floor(m / 60)} hr${m % 60 ? ' ' + (m % 60) + ' min' : ''}` : `${m} min`; };
 const goalTxt = (n, r, name) => CARDIO.has(name) ? `${r} min` : `${n} set${n > 1 ? 's' : ''} × ${r === '' ? 'as many as you can' : r + ' reps'}`;
 function woBreakdown(w){
   const groups = []; (w.exercises || []).forEach((ex, i) => { const k = ex.from || 'Added by you'; let g = groups.find(x => x.k === k); if (!g) groups.push(g = {k, items:[]}); g.items.push({ex, i}); });
   if (!(w.exercises || []).length) return '';
   const done = w.exercises.filter(e => e.ticked).length;
   const avail = []; myPlans().forEach((p, pi) => (p.addons || []).forEach((a, ai) => { if (a.ex.some(x => !w.exercises.some(e => (e.name || '').toLowerCase() === x[0].toLowerCase()))) avail.push({pi, ai, a}); }));
-  return `<div class="brk"><div class="ch" style="margin-bottom:6px"><b>Today’s routine</b><span class="mu">${done} of ${w.exercises.length} done</span></div>
-    ${groups.map(g => `<div class="brkg">${esc(g.k)}</div>${g.items.map(({ex, i}) => `<button class="brki ${ex.ticked ? 'on' : ''}" data-a="woTick" data-i="${i}"><i>${ex.ticked ? '✓' : ''}</i><span><b>${esc(ex.name)}</b><em>${esc(ex.goal || setsStr(ex.sets) || '')}</em></span></button>`).join('')}`).join('')}
+  return `<div class="brk"><div class="ch" style="margin-bottom:6px"><b>Today’s routine</b><span class="mu">${done} of ${w.exercises.length} done · about ${minsTxt(w.exercises.reduce((a, e) => a + (e.ticked ? 0 : num(e.est) || exMin(e.name, (e.sets || []).length, (e.sets || [{}])[0].r)), 0))} left</span></div>
+    ${groups.map(g => `<div class="brkg">${esc(g.k)} · ~${minsTxt(g.items.reduce((a, {ex}) => a + (num(ex.est) || exMin(ex.name, (ex.sets || []).length, (ex.sets || [{}])[0].r)), 0))}</div>${g.items.map(({ex, i}) => `<button class="brki ${ex.ticked ? 'on' : ''}" data-a="woTick" data-i="${i}"><i>${ex.ticked ? '✓' : ''}</i><span><b>${esc(ex.name)}</b><em>${esc(ex.goal || setsStr(ex.sets) || '')}</em></span></button>`).join('')}`).join('')}
     <div class="note">Tap an exercise to tick it off when you finish it. Enter your weights in “Your sets” below.</div>
     ${avail.length ? `<div class="brkg">➕ Fat-burning extras, if you have time</div><div class="chips">${avail.map(({pi, ai, a}) => `<button class="chip addon" data-a="planAddon" data-p="${pi}" data-x="${ai}">＋ ${esc(a.lbl)}<span>${a.ex.map(e => esc(e[0])).join(' · ')}</span></button>`).join('')}</div>` : ''}</div>`;
 }
@@ -1528,7 +1531,7 @@ function weekPlanCard(){
   const rows = names.map((n, i) => { const d = addDays(ws, i), hits = []; ps.forEach((p, pi) => p.days.forEach((day, di) => { if (day.lbl === n) hits.push({p, pi, day, di}); })); return {n, d, hits, w:dayWorkout(d), off:(S.docs.get('d_' + d) || {}).off, sick:isSick(d)}; });
   const cur = rows.find(r => r.d === S.date);
   let h = `<div class="card"><div class="ch"><h3>🗓️ My week</h3><span class="mu">${ps.map(p => esc(p.name)).join(' + ')}</span></div>`;
-  if (cur) h += `<div class="wktoday"><div class="wkt">${S.date === today() ? 'Today' : fmtDate(S.date, {weekday:'long'})} · ${cur.n}</div>${cur.sick ? '<b>🤒 Recovering — no training today.</b>' : cur.hits.length ? cur.hits.map(x => `<b>${esc(x.p.name)}</b><div class="wkex">${x.day.ex.map(e => `<div><span>${esc(e[0])}</span><em>${esc(goalTxt(e[1], e[2], e[0]))}</em></div>`).join('')}</div>${coreBlocks().map(c => { const left = c.ex.filter(e => !x.day.ex.some(d => d[0] === e[0])); return left.length ? `<b style="display:block;margin-top:8px">🔥 ${esc(c.lbl)}</b><div class="wkex">${left.map(e => `<div><span>${esc(e[0])}</span><em>${esc(goalTxt(e[1], e[2], e[0]))}</em></div>`).join('')}</div>` : ''; }).join('')}<button class="btn full" style="margin:8px 0 4px" data-a="planGo" data-p="${x.pi}" data-d="${x.di}">${cur.w ? 'Open today’s workout' : 'Start this workout'}</button>`).join('') : '<b>Rest day from lifting.</b><div class="note">Get your steps in, and bike if you can. No weights planned.</div>'}</div>`;
+  if (cur) h += `<div class="wktoday"><div class="wkt">${S.date === today() ? 'Today' : fmtDate(S.date, {weekday:'long'})} · ${cur.n}</div>${cur.sick ? '<b>🤒 Recovering — no training today.</b>' : cur.hits.length ? cur.hits.map(x => `<b>${esc(x.p.name)}</b> <span class="mu">· about ${minsTxt(dayMin(x.day))} total</span><div class="wkex">${x.day.ex.map(e => `<div><span>${esc(e[0])}</span><em>${esc(gt(e))}</em></div>`).join('')}</div>${coreBlocks().map(c => { const left = c.ex.filter(e => !x.day.ex.some(d => d[0] === e[0])); return left.length ? `<b style="display:block;margin-top:8px">🔥 ${esc(c.lbl)}</b><div class="wkex">${left.map(e => `<div><span>${esc(e[0])}</span><em>${esc(gt(e))}</em></div>`).join('')}</div>` : ''; }).join('')}<button class="btn full" style="margin:8px 0 4px" data-a="planGo" data-p="${x.pi}" data-d="${x.di}">${cur.w ? 'Open today’s workout' : 'Start this workout'}</button>`).join('') : '<b>Rest day from lifting.</b><div class="note">Get your steps in, and bike if you can. No weights planned.</div>'}</div>`;
   h += `<div class="wkrows">${rows.map(r => `<div class="wkr ${r.d === S.date ? 'cur' : ''}"><b>${r.n}</b><span>${r.hits.length ? r.hits.map(x => `${esc(x.p.name)}: ${x.day.ex.map(e => esc(e[0])).join(', ')}`).join(' + ') : 'Rest · steps and bike'}</span><i>${r.w ? '✓' : r.sick ? '🤒' : r.off ? '😴' : ''}</i></div>`).join('')}</div>`;
   const daily = ps.map(p => p.daily).filter(Boolean);
   if (daily.length) h += `<div class="note">Every day: ${esc(daily.join(' · ').replace(/ every day/g, ''))}</div>`;
@@ -1543,7 +1546,7 @@ function addonsCard(){
     <div class="chips">${list.map(({pi, ai, a}) => `<button class="chip addon" data-a="planAddon" data-p="${pi}" data-x="${ai}">＋ ${esc(a.lbl)}<span>${a.ex.map(e => esc(e[0])).join(' · ')}</span></button>`).join('')}</div></div>`;
 }
 function addExercises(pairs, label){
-  const mk = () => pairs.map(([name, n, r]) => { const w = lastWeightFor(name); return {name, from:label || undefined, goal:goalTxt(n, r, name), sets:Array.from({length:n}, () => ({w, r:r === '' ? '' : r}))}; });
+  const mk = () => pairs.map(([name, n, r, goal]) => { const w = lastWeightFor(name); return {name, from:label || undefined, goal:goal || goalTxt(n, r, name), est:exMin(name, n, r), sets:Array.from({length:n}, () => ({w, r:r === '' ? '' : r}))}; });
   const partsOf = exs => [...new Set(exs.flatMap(e => CARDIO.has(e.name) ? ['cardio'] : (EX_PARTS[e.name] || [])))].filter(x => PARTS.some(p => (p[0] || p) === x) || PART_LBL[x]);
   const merge = w => { const all_ = mk(), have = new Set((w.exercises || []).map(e => (e.name || '').toLowerCase())), exs = all_.filter(e => !have.has(e.name.toLowerCase())), auto = !w.name || w.name === autoName(w.parts || []);
     (w.exercises || []).forEach(e => { const m = all_.find(x => x.name.toLowerCase() === (e.name || '').toLowerCase()); if (m && !e.goal) { e.goal = m.goal; e.from = m.from; } });
@@ -1561,7 +1564,8 @@ function pauseOnce(){
   const lg = (st.liftGoals || []).map(g => g.unit === 'day' && /^(squat|push-?up)s?$/i.test(String(g.ex).trim()) ? {...g, off:true} : g);
   put('settings', {...st, kind:'settings', liftGoals:lg, mig_pause1:true});
 }
-const coreBlocks = () => myPlans().filter(p => p.core).map(p => p.core);
+const coreBlocks = () => { const seen = new Set(); return myPlans().filter(p => p.core).map(p => ({lbl:p.core.lbl, ex:p.core.ex.filter(e => !seen.has(e[0]) && seen.add(e[0]))})).filter(c => c.ex.length); };
+const dayMin = day => { const all_ = [...day.ex]; coreBlocks().forEach(c => c.ex.forEach(e => { if (!all_.some(d => d[0] === e[0])) all_.push(e); })); return all_.reduce((a, e) => a + exMin(e[0], e[1], e[2]), 0); };
 function planGo(pi, di){
   const p = myPlans()[pi], day = p && p.days[di]; if (!day) return;
   addExercises(day.ex, `${p.name} · ${day.lbl}`);
