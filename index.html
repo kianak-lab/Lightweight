@@ -446,6 +446,8 @@ main > .card:not(.sb):not(.ai):nth-of-type(5n+5){--t:#d9541f}
 .wr.on .wnm b{text-decoration:line-through;opacity:.55}
 input.wq{flex:0 0 66px;width:66px;text-align:center;padding:9px 4px;min-width:0}.wu{flex:0 0 28px;font-size:12px;color:var(--mu)}
 .wed{background:#f6f8fb;border-radius:12px;padding:10px 12px;margin:0 0 8px}.wmore{display:block;margin:16px auto 6px}.btn2.on{border-color:var(--ac);background:rgba(198,244,50,.2)}
+#hype{position:fixed;left:50%;top:26%;transform:translate(-50%,-50%) scale(.7);width:min(86vw,420px);background:#141820;color:#c6f432;border-radius:22px;padding:22px 20px;text-align:center;font-size:27px;line-height:1.2;font-weight:850;letter-spacing:-.3px;opacity:0;transition:opacity .2s,transform .28s cubic-bezier(.2,1.5,.4,1);z-index:40;pointer-events:none;box-shadow:0 18px 50px rgba(0,0,0,.35)}#hype.show{opacity:1;transform:translate(-50%,-50%) scale(1)}#hype small{display:block;font-size:14px;font-weight:650;color:#fff;opacity:.8;margin-top:8px;letter-spacing:0}
+.hyrow{display:flex;gap:8px;margin-top:12px}.hyrow>*{flex:1;text-align:center;text-decoration:none}.hyrec.on{background:#ff453a;color:#fff;border-color:#ff453a}
 .gymb{flex:0 0 84px;width:84px;border:1px solid var(--line);background:#fff;border-radius:14px;padding:6px 6px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit;color:inherit;cursor:pointer}.gymb svg{width:100%;height:auto;display:block}.gymb span{font-size:10.5px;font-weight:700;color:var(--mu);white-space:nowrap}.gymb.in{border-color:#34c759}.gymb.in span{color:#1f9d45}.gymb.new{border-style:dashed;justify-content:center;min-height:84px;font-size:24px}
 .gymqr{background:#fff;padding:8px;max-width:min(86vw,400px);margin:4px auto 0}.gymqr svg{width:100%;height:auto;display:block}.gymcode{text-align:center;font-size:17px;letter-spacing:.04em;margin-top:6px}.gymin{text-align:center;font-weight:750;font-size:19px;margin-top:14px}
 .tdy .lsr .lsm{font-size:19px}.tdt{margin-top:14px}.tdt>div{background:#f4f6f9;border-radius:12px;padding:10px 12px}.tdt span{display:block;font-size:12.5px;color:var(--mu)}.tdt b{font-size:19px}.tdt small{font-size:12.5px;font-weight:500;color:var(--mu)}
@@ -475,6 +477,7 @@ input.wq{flex:0 0 66px;width:66px;text-align:center;padding:9px 4px;min-width:0}
 <nav id="nav"></nav>
 <div id="modal"></div>
 <div id="toast"></div>
+<div id="hype" aria-live="polite"></div>
 <datalist id="exlist"></datalist>
 
 <script>
@@ -580,7 +583,7 @@ function startApp(session){
     for (const id in pending) { const j = pending[id]; if (j.op === 'set') m.set(id, j.data); else m.delete(id); }
     S.docs = m;
     const first = !S.loaded; S.loaded = true; clearTimeout(t); banner('');
-    if (first) { setTimeout(mergeDayDupes, 600); setTimeout(pauseOnce, 900); setTimeout(gutOnce, 1400); setTimeout(steps8kOnce, 1900); }
+    if (first) { setTimeout(mergeDayDupes, 600); setTimeout(pauseOnce, 900); setTimeout(gutOnce, 1400); setTimeout(steps8kOnce, 1900); setTimeout(musicOnce, 2400); }
     if (first && !num((S.docs.get('settings') || {}).goalWeight)) setTimeout(() => { if (!S.modal) { S.setup = true; openGoals(); } }, 1200);
     if (first && S.pendingImport) setTimeout(() => openModal('importOld'), 300);
     scheduleRender(); scheduleCrewSync();
@@ -976,6 +979,7 @@ VIEWS.lift = () => {
   let h = `<div class="card"><div class="ch"><h3>${d === today() ? 'Today' : fmtDate(d)}</h3></div>`;
   h += wos.length ? `<div class="list">${wos.map(x => { const s = woStats(x); return `<div class="it tap" data-a="openWo" data-id="${esc(x.id)}"><div class="main"><div class="nm">${esc(x.name || 'Workout')}</div><div class="sm">${(x.exercises||[]).map(e => esc(e.name)).join(', ') || 'No exercises yet'}</div><div class="sm">${woLine(x)}</div>${partTags(x)}</div><span class="mu">›</span></div>`; }).join('')}</div>` : '<div class="empty">No workout logged for this day.</div>';
   h += `<div class="grid2" style="margin-top:10px"><button class="btn" data-a="newWo">${wos.length ? 'Continue workout' : 'New workout'}</button>${last ? `<button class="btn2" data-a="repeatWo">Repeat last</button>` : '<span></span>'}</div>`;
+  h += hypeRow();
   if (last) h += `<div class="note">Last: ${esc(last.name || 'Workout')} on ${fmtDate(last.date)}</div>`;
   { const dd = S.docs.get('d_' + d) || {}; if (!wos.length) h += `<div class="grid2" style="margin-top:8px"><button class="btn2" data-a="offDay">${dd.off ? 'Undo rest day' : '😴 Rest day'}</button><button class="btn2" data-a="sick">${dd.sick ? '🤒 Recovering · change' : '🤒 Sick or injured'}</button></div>`; }
   h += `<button class="lnk" style="margin-top:8px" data-a="plans">📋 ${myPlans().length ? 'Workout plans' : 'Try a workout plan'}</button>`;
@@ -1603,6 +1607,65 @@ function dnRemove(k, d){
   else if (t === 'bike') { const x = day(); x.bike = []; put('d_' + d, x); }
   else if (t === 'gym') { const x = day(); x.gymIn = 0; put('d_' + d, x); }
 }
+/* ---------- hype: big lines on screen + your own voice clips when you tick an exercise; playlist button ---------- */
+const HYPE_LINES = ['You’re doing so good.', 'Wow. Look at what you’re doing now.', 'I can’t believe you’re pushing this much.', 'Lightweight, baby.', 'That’s how it’s done.', 'One more down. Keep going.'];
+const HYPEOFF = 'lw_hype_off';
+function hypeOn(){ try { return !localStorage.getItem(HYPEOFF); } catch(e) { return true; } }
+function hypeLines(){ const l = (settings().hypeLines || []).filter(Boolean); return l.length ? l : HYPE_LINES; }
+function spId(v){ const m = String(v || '').match(/playlist[\/:]([A-Za-z0-9]{10,40})/); return m ? m[1] : ''; }
+function hypeRow(){ const id = spId('playlist/' + (settings().spotify || ''));
+  return `<div class="hyrow">${id ? `<a class="btn2" href="spotify:playlist:${id}">🎵 Start my playlist</a>` : ''}<button class="btn2" data-a="hype">🔥 Hype${hypeOn() ? '' : ' (off)'}</button></div>`; }
+function exTop(ex){ let w = 0, r = 0; (ex.sets || []).forEach(s => { const sw = num(s.w), sr = num(s.r); if (sw > w || (sw === w && sr > r)) { w = sw; r = sr; } }); return {w, r}; }
+function hypeStat(ex, wo){ const now = exTop(ex); if (!(now.w > 0)) return '';
+  const past = workouts().filter(x => x.id !== wo.id && x.date < wo.date).map(x => ({d:x.date, e:(x.exercises || []).find(e => e.name === ex.name)})).filter(x => x.e && exTop(x.e).w > 0);
+  if (!past.length) return ''; const last = exTop(past[past.length - 1].e), best = Math.max(...past.map(x => exTop(x.e).w)), ago = Math.round((new Date(wo.date) - new Date(past[past.length - 1].d)) / 864e5), when = ago >= 5 && ago <= 9 ? 'last week' : 'last time';
+  if (now.w > best) return `New best on ${ex.name}: ${round(now.w, 1)} lb. That’s ${round(now.w - best, 1)} lb over your old best.`;
+  if (now.w > last.w) return `Look how much more you’re pushing: ${round(now.w - last.w, 1)} lb more than ${when} on ${ex.name}.`;
+  if (now.w === last.w && now.r > last.r) return `${now.r - last.r} more rep${now.r - last.r > 1 ? 's' : ''} than ${when} at ${round(now.w, 1)} lb.`;
+  return ''; }
+let hypeT = null, hypeLast = '';
+function hypeShow(line, sub){ const el = $('#hype'); if (!el) return; el.innerHTML = esc(line) + (sub ? `<small>${esc(sub)}</small>` : ''); el.classList.add('show'); clearTimeout(hypeT); hypeT = setTimeout(() => el.classList.remove('show'), 3200); }
+function hypePick(){ const l = hypeLines(); let x = l[Math.floor(Math.random() * l.length)]; if (l.length > 1 && x === hypeLast) x = l[(l.indexOf(x) + 1) % l.length]; hypeLast = x; return x; }
+function hypeFire(ex, wo){ if (!hypeOn()) return; let stat = ''; try { stat = ex && wo ? hypeStat(ex, wo) : ''; } catch(e) {}
+  const line = hypePick(); stat ? hypeShow(stat, line) : hypeShow(line); hypeVoice(); }
+/* voice clips live on this phone (IndexedDB); played as a short sound that mixes over music where iOS allows */
+S.hypeClips = [];
+setTimeout(() => hypeLoad(), 1200);
+function hdb(mode, fn){ return new Promise((res, rej) => { const o = indexedDB.open('lw_hype', 1); o.onupgradeneeded = () => o.result.createObjectStore('clips', {keyPath:'id'}); o.onerror = () => rej(o.error);
+  o.onsuccess = () => { const tx = o.result.transaction('clips', mode), rq = fn(tx.objectStore('clips')); tx.oncomplete = () => res(rq && rq.result); tx.onerror = () => rej(tx.error); }; }); }
+async function hypeLoad(){ try { const rows = await hdb('readonly', st => st.getAll()) || []; S.hypeClips.forEach(c => URL.revokeObjectURL(c.url)); S.hypeClips = rows.sort((a, b) => a.ts - b.ts).map(r => ({id:r.id, ts:r.ts, url:URL.createObjectURL(r.blob)})); } catch(e) { console.error(e); } if (S.modal === 'hype') renderModal(); }
+function audioMode(t){ try { if (navigator.audioSession) navigator.audioSession.type = t; } catch(e) {} }
+let hypeAud = null, hypeLastClip = '';
+function hypeVoice(id){ const cs = S.hypeClips; if (!cs.length) return; let c = id ? cs.find(x => x.id === id) : cs[Math.floor(Math.random() * cs.length)]; if (!c) return;
+  if (!id && cs.length > 1 && c.id === hypeLastClip) c = cs[(cs.indexOf(c) + 1) % cs.length]; hypeLastClip = c.id;
+  try { if (hypeAud) hypeAud.pause(); audioMode('transient'); const a = hypeAud = new Audio(c.url); a.onended = a.onerror = () => audioMode('auto'); a.play().catch(() => audioMode('auto')); } catch(e) {} }
+const hypeRec = {mr:null, stream:null, t:null};
+async function hypeRecStart(){
+  try { if (!navigator.mediaDevices || !window.MediaRecorder) throw new Error('none'); audioMode('play-and-record');
+    const stream = await navigator.mediaDevices.getUserMedia({audio:true}), mr = new MediaRecorder(stream), chunks = [];
+    hypeRec.mr = mr; hypeRec.stream = stream; mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    mr.onstop = async () => { clearTimeout(hypeRec.t); stream.getTracks().forEach(t => t.stop()); hypeRec.mr = null; audioMode('auto');
+      const blob = new Blob(chunks, {type: mr.mimeType || 'audio/mp4'}); if (blob.size < 800) { toast('Didn’t catch that — try again.'); return renderModal(); }
+      try { await hdb('readwrite', st => st.put({id:'c' + Date.now(), ts:Date.now(), blob})); toast('Saved'); } catch(e) { toast('Could not save on this phone.'); } hypeLoad(); };
+    mr.start(); hypeRec.t = setTimeout(() => { if (hypeRec.mr) hypeRec.mr.stop(); }, 12000); renderModal();
+  } catch(e) { audioMode('auto'); hypeRec.mr = null; toast('Allow the microphone to record your voice.'); renderModal(); } }
+function hypeGrab(){ const l = $('#hyLines'), sp = $('#hySp'); if (l || sp) S.hd = {lines: l ? l.value : (S.hd || {}).lines, sp: sp ? sp.value : (S.hd || {}).sp}; }
+MODALS.hype = () => { const st = settings(), hd = S.hd || {}, rec = !!hypeRec.mr, cs = S.hypeClips;
+  const lines = hd.lines != null ? hd.lines : hypeLines().join('\n'), sp = hd.sp != null ? hd.sp : (st.spotify ? 'https://open.spotify.com/playlist/' + st.spotify : '');
+  return `<div class="sh"><b>🔥 Hype and music</b><button class="btn" data-a="hypeSave">Done</button></div>
+    <div class="note">Every time you tick off an exercise, a line pops up on screen. If you beat last time, it tells you by how much.</div>
+    <div class="grid2 sec"><button class="btn2 ${hypeOn() ? 'on' : ''}" data-a="hypeToggle">${hypeOn() ? '✓ Hype is on' : 'Hype is off'}</button><button class="btn2" data-a="hypeTest">▶ Try it</button></div>
+    <div class="sec card"><h3>Your voice</h3><div class="note">Record yourself saying a line. One plays each time you tick an exercise.</div>
+      <button class="btn2 full sec hyrec ${rec ? 'on' : ''}" data-a="hypeRec">${rec ? '⏹ Stop recording' : '🎙️ Record a line'}</button>
+      ${cs.length ? `<div class="list" style="margin-top:8px">${cs.map((c, i) => `<div class="it"><div class="main tap" data-a="hypePlay" data-id="${c.id}"><div class="nm">▶ Clip ${i + 1}</div></div><button class="x" data-a="hypeDel" data-id="${c.id}">Remove</button></div>`).join('')}</div>` : ''}
+      <div class="note">Clips stay on this phone. If you can’t hear them over your music, turn the ringer switch on.</div></div>
+    <div class="sec card"><h3>Lines on screen</h3><textarea id="hyLines" rows="6" placeholder="One line per row">${esc(lines)}</textarea></div>
+    <div class="sec card"><h3>Music</h3><label class="f">Spotify playlist link</label><input id="hySp" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Spotify → Share → Copy link" value="${esc(sp)}"><div class="note">Adds a Start my playlist button to your workout.</div></div>`; };
+/* one-time: Kian's playlist and his own lines (Dec 3) */
+function musicOnce(){
+  const st = settings(); if (st.mig_music1 || slugName(S.myName || '') !== 'kian' || !S.docs.has('settings')) return;
+  put('settings', {...st, kind:'settings', spotify: st.spotify || '04MO4lWaVFdTChYeVHmCSr', hypeLines: (st.hypeLines || []).length ? st.hypeLines : ['You’re a fucking gangster.', ...HYPE_LINES], mig_music1:true});
+}
 /* ---------- gym pass (QR is kept on this phone only) ---------- */
 const GYMKEY = 'lw_gym_code';
 function gymCode(){ try { return localStorage.getItem(GYMKEY) || ''; } catch(e) { return ''; } }
@@ -2108,7 +2171,7 @@ MODALS.workout = () => {
   const mins = woMins(w), more = S.woMore, sub = (w.exercises.find(e => e.from && / · (Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/.test(e.from)) || {}).from;
   let h = `<div class="sh"><div><div class="wsub">${esc(sub ? sub.replace(/^(.*) · (\w+)$/, '$2 · $1') : fmtDate(w.date, {weekday:'long', month:'short', day:'numeric'}))}</div><b id="woName">${esc(sub ? w.exercises.filter(e => e.from === sub).map(e => e.name).join(', ') : w.name || 'Workout')}</b></div><button class="btn" data-a="finishWo">Done</button></div>
     ${woChecklist(w)}
-    <div class="grid2" style="margin-top:16px"><button class="btn2 ${more === 'add' ? 'on' : ''}" data-a="woMore" data-v="add">＋ Add exercise</button><button class="btn2 ${more === 'voice' ? 'on' : ''}" data-a="woMore" data-v="voice">🎤 Say it</button></div>`;
+    <div class="grid2" style="margin-top:16px"><button class="btn2 ${more === 'add' ? 'on' : ''}" data-a="woMore" data-v="add">＋ Add exercise</button><button class="btn2 ${more === 'voice' ? 'on' : ''}" data-a="woMore" data-v="voice">🎤 Say it</button></div>${hypeRow()}`;
   if (more === 'voice') h += `<div class="sec">${voiceBlock(w)}</div>`;
   if (more === 'add') { const avail = []; myPlans().forEach((p, pi) => (p.addons || []).forEach((a, ai) => { if (a.ex.some(x => !w.exercises.some(e => (e.name || '').toLowerCase() === x[0].toLowerCase()))) avail.push({pi, ai, a}); }));
     h += `${avail.length ? `<label class="f sec">Fat-burning extras</label><div class="chips">${avail.map(({pi, ai, a}) => `<button class="chip addon" data-a="planAddon" data-p="${pi}" data-x="${ai}">＋ ${esc(a.lbl)}<span>${a.ex.map(e => esc(e[0])).join(' · ')}</span></button>`).join('')}</div>` : ''}
@@ -2235,6 +2298,7 @@ MODALS.settings = () => {
   const fld = (k, l, step) => `<div><label class="f">${l}</label><input type="number" inputmode="decimal" step="${step||1}" data-st="${k}" value="${esc(st[k])}"></div>`;
   return `<div class="sh"><b>Settings</b><button class="btn2" data-a="closeModal">Close</button></div>
     <button class="btn full" data-a="editGoals">🎯 Edit my goals</button>
+    <button class="btn2 full sec" data-a="hype">🔥 Hype and music</button>
     <div class="sec card" style="margin-top:16px"><h3>Back up your data</h3><div class="note">Copies everything as text you can paste into a note or email to yourself.</div>
       <button class="btn2 full sec" data-a="copyExport">Copy backup</button>
       <div class="sec"><label class="f">Restore from a backup</label><textarea id="impIn" placeholder="Paste a backup here"></textarea><button class="btn2 full sec" data-a="doImport">Restore</button></div></div>
@@ -2547,6 +2611,17 @@ MODALS.me = () => {
 
 /* ---------- actions ---------- */
 const A = {
+  hype: () => { S.hd = null; openModal('hype'); hypeLoad(); },
+  hypeToggle: () => { hypeGrab(); try { hypeOn() ? localStorage.setItem(HYPEOFF, '1') : localStorage.removeItem(HYPEOFF); } catch(e) {} renderModal(); },
+  hypeTest: () => { hypeGrab(); const l = String((S.hd || {}).lines || '').split('\n').map(x => x.trim()).filter(Boolean); hypeShow(l.length ? l[Math.floor(Math.random() * l.length)] : hypePick()); hypeVoice(); },
+  hypeRec: () => { hypeGrab(); if (hypeRec.mr) { try { hypeRec.mr.stop(); } catch(e) {} } else hypeRecStart(); },
+  hypePlay: a => hypeVoice(a.dataset.id),
+  hypeDel: async a => { hypeGrab(); try { await hdb('readwrite', st => st.delete(a.dataset.id)); } catch(e) {} hypeLoad(); },
+  hypeSave: () => { hypeGrab(); if (hypeRec.mr) { try { hypeRec.mr.stop(); } catch(e) {} } const hd = S.hd || {}, st = settings(), lines = String(hd.lines || '').split('\n').map(x => x.trim().slice(0, 140)).filter(Boolean).slice(0, 40), raw = String(hd.sp || '').trim(), id = spId(raw);
+    if (raw && !id) return toast('That doesn’t look like a Spotify playlist link.');
+    const same = JSON.stringify(lines) === JSON.stringify(hypeLines()) && id === (st.spotify || '');
+    if (!same && (S.docs.has('settings') || lines.length || id)) put('settings', {...(S.docs.get('settings') || {}), kind:'settings', hypeLines: JSON.stringify(lines) === JSON.stringify(HYPE_LINES) ? [] : lines, spotify:id});
+    S.hd = null; closeModal(); },
   gym: () => { S.gymEdit = false; if (gymCode()) gymStamp(false); openModal('gym'); },
   gymSave: () => { const v = ($('#gymIn').value || '').trim().replace(/\s+/g, '').slice(0, 80); if (!v) return toast('Enter the code.'); try { localStorage.setItem(GYMKEY, v); } catch(e) { return toast('Could not save on this phone.'); } S.gymEdit = false; toast('Gym pass saved'); renderModal(); render(); },
   gymEdit: () => { S.gymEdit = true; renderModal(); },
@@ -2653,7 +2728,7 @@ const A = {
   woOpenEx: a => { const i = +a.dataset.i; S.woOpen = S.woOpen === i ? null : i; renderModal(); },
   woMore: a => { S.woMore = S.woMore === a.dataset.v ? '' : a.dataset.v; renderModal(); },
   woRec: a => { const inp = document.querySelector(`[data-rq="${a.dataset.v}"]`); woRecSet(a.dataset.v, inp && inp.value, true); renderModal(); },
-  woTick: a => { const ex = S.wo && S.wo.exercises[+a.dataset.i]; if (!ex) return; ex.ticked = !ex.ticked; saveWo(0); renderModal(); },
+  woTick: a => { const ex = S.wo && S.wo.exercises[+a.dataset.i]; if (!ex) return; ex.ticked = !ex.ticked; if (ex.ticked) hypeFire(ex, S.wo); saveWo(0); renderModal(); },
   planMenu: a => { S.planI = +a.dataset.v; openModal('planMenu'); },
   planRm: a => { if (!armDelete(a)) return; const st = settings(); put('settings', {...st, kind:'settings', plans:(st.plans || []).filter((_, i) => i !== S.planI)}); closeModal(); toast('Plan removed'); },
   skipMeal: a => { const m = a.dataset.v, d = dayDoc(S.date), s = new Set(d.skip || []); s.has(m) ? s.delete(m) : s.add(m); d.skip = [...s]; put('d_' + S.date, d); toast(s.has(m) ? `${m} marked as skipped` : `${m} unskipped`); },
