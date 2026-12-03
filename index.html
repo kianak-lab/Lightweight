@@ -450,6 +450,7 @@ input.wq{flex:0 0 66px;width:66px;text-align:center;padding:9px 4px;min-width:0}
 .wr span.wck{display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;font-size:14px}
 #ciCard .wr.on .wnm b{text-decoration:none;opacity:1}
 .cpbtn{flex:0 0 42px;width:42px;height:42px;border-radius:12px;background:rgba(79,195,247,.16);border:1.5px solid rgba(79,195,247,.5);display:grid;place-items:center;font-size:19px;position:relative;overflow:hidden}
+.dnx{flex:0 0 30px;width:30px;height:30px;border-radius:50%;border:0;background:#34c759;color:#fff;font-weight:850;font-size:14px;padding:0}.dn.arm .dnx{background:#ff453a}.dn.arm{background:rgba(255,69,58,.07);border-radius:10px}.armt{color:#c22a20!important;font-weight:650}
 </style>
 </head>
 <body>
@@ -926,7 +927,7 @@ VIEWS.today = () => {
     <div class="lsr"><div class="lsk">${fmtDate(d, {weekday:'long', month:'short', day:'numeric'})}</div><div class="lsm">${rows.length} done${todo.length ? `, ${todo.length} to go` : ' — everything ticked 🏆'}</div></div></div>
     <div class="grid2 tdt"><div class="tap" data-a="tab" data-v="food"><span>Calories</span><b>${fmt(tot.cal)}<small> / ${fmt(st.calTarget)}</small></b></div><div class="tap" data-a="tab" data-v="food"><span>Protein</span><b>${fmt(tot.p)} g<small> / ${fmt(st.proteinTarget)}</small></b></div></div>
     <div class="wsec">Done ${d === today() ? 'today' : 'this day'}</div>
-    ${rows.length ? rows.map(r => `<div class="dn tap" data-a="lsGo" data-v="${r.tab}"><i>✓</i><div><b>${esc(r.a)}</b>${r.b ? `<em>${esc(r.b)}</em>` : ''}</div><span>${esc(r.v)}</span></div>`).join('') : `<div class="empty">Nothing logged yet. Start with the buttons below.</div>`}
+    ${rows.length ? rows.map(r => { const arm = r.del && S.dnArm === r.del; return `<div class="dn tap ${arm ? 'arm' : ''}" data-a="lsGo" data-v="${r.tab}">${r.del ? `<button class="dnx" data-a="dnDel" data-k="${esc(r.del)}" aria-label="Remove ${esc(r.a)}">${arm ? '✕' : '✓'}</button>` : '<i>✓</i>'}<div><b>${esc(r.a)}</b>${arm ? '<em class="armt">Tap ✕ again to remove it</em>' : r.b ? `<em>${esc(r.b)}</em>` : ''}</div><span>${esc(r.v)}</span></div>`; }).join('') + `<div class="note">Logged something by mistake? Tap its green tick to remove it.</div>` : `<div class="empty">Nothing logged yet. Start with the buttons below.</div>`}
     ${todo.length ? `<div class="wsec">Still to do</div><div class="chips">${todo.map(t => `<button class="chip" data-a="lsGo" data-v="${t.tab}">${t.ic} ${esc(t.l)}</button>`).join('')}</div>` : ''}</div>`;
   return h;
 };
@@ -1510,6 +1511,7 @@ function weekPlanCard(){
 }
 /* ---------- workout checklist (one row per exercise) ---------- */
 const exCounts = e => !e.goal || !!e.ticked;
+const woReal = w => !!w && (!(w.exercises || []).length || w.exercises.some(exCounts));
 const EQ = Object.fromEntries(Object.values(LIB).flat().map(e => [e[0], e[1]]));
 function exUnit(ex){ const n = ex.name || ''; if (CARDIO.has(n)) return 'min'; if (/plank/i.test(n)) return 'sec'; if (/carry|swing|goblet|woodchopper/i.test(n)) return 'lb'; return EQ[n] === 'body' ? 'reps' : 'lb'; }
 function exVal(ex){ const s = (ex.sets || [])[0] || {}; return exUnit(ex) === 'lb' ? s.w : s.r; }
@@ -1551,30 +1553,42 @@ function woRecSet(k, mins, toggle){
 /* ---------- Today: what got done ---------- */
 function todayDone(d){
   const st = settings(), day = S.docs.get('d_' + d) || {}, rows = [], todo = [], sick = !!day.sick;
-  const add = (a, b, v, tab) => rows.push({a, b, v, tab}), need = (ic, l, tab) => todo.push({ic, l, tab});
-  const w = S.docs.get('w_' + d); if (w && num(w.waist) > 0) add('Waist', '', `${w.waist}″`, 'body');
-  if (w && num(w.lbs) > 0) add('Weigh-in', w.src === 'scale' ? 'From your scale' : '', `${round(num(w.lbs), 1)} lb`, 'body'); else need('⚖️', 'Weigh-in', 'body');
+  const add = (a, b, v, tab, del) => rows.push({a, b, v, tab, del}), need = (ic, l, tab) => todo.push({ic, l, tab});
+  const w = S.docs.get('w_' + d); if (w && num(w.waist) > 0) add('Waist', '', `${w.waist}″`, 'body', 'waist');
+  if (w && num(w.lbs) > 0) add('Weigh-in', w.src === 'scale' ? 'From your scale' : '', `${round(num(w.lbs), 1)} lb`, 'body', 'weight'); else need('⚖️', 'Weigh-in', 'body');
   const sl = S.docs.get('s_' + d), stot = sleepTotal(d);
-  if (stot) add('Sleep', sl && sl.cpap ? 'From CPAP' : napMin(d) ? `incl. ${minTxt(napMin(d))} nap` : '', `${round(stot, 1)} hrs`, 'body'); else need('😴', 'Sleep', 'body');
+  if (stot) add('Sleep', sl && sl.cpap ? 'From CPAP' : napMin(d) ? `incl. ${minTxt(napMin(d))} nap` : '', `${round(stot, 1)} hrs`, 'body', 'sleep'); else need('😴', 'Sleep', 'body');
   const foods = all('food').filter(f => f.date === d), skip = day.skip || [];
   MEALS.forEach(m => { const fs = foods.filter(f => f.meal === m);
-    if (fs.length) add(m, fs.map(f => f.name).join(', ').slice(0, 44), `${fmt(sumFood(fs).cal)} cal`, 'food');
-    else if (skip.includes(m)) add(m, 'Skipped', '—', 'food'); else if (m !== 'Snacks') need(m === 'Breakfast' ? '🍳' : m === 'Lunch' ? '🥪' : '🍽️', m, 'food'); });
+    if (fs.length) add(m, fs.map(f => f.name).join(', ').slice(0, 44), `${fmt(sumFood(fs).cal)} cal`, 'food', 'meal:' + m);
+    else if (skip.includes(m)) add(m, 'Skipped', '—', 'food', 'meal:' + m); else if (m !== 'Snacks') need(m === 'Breakfast' ? '🍳' : m === 'Lunch' ? '🥪' : '🍽️', m, 'food'); });
   const wo = dayWorkout(d);
   if (wo && (wo.exercises || []).length) { const mins = woMins(wo), any = wo.exercises.some(e => e.ticked);
-    woGroups(wo).forEach((g, gi) => { const n = g.items.filter(x => x.ex.ticked).length, logged = g.items.some(x => (x.ex.sets || []).some(s => num(s.w) > 0 || num(s.r) > 0));
+    woGroups(wo).forEach((g, gi) => { const n = g.items.filter(x => x.ex.ticked).length, logged = g.items.some(x => exCounts(x.ex) && (x.ex.sets || []).some(s => num(s.w) > 0 || num(s.r) > 0));
       if (any ? !n : !logged) return;
-      const lbl = grpLbl(g.k); add(lbl === 'Lifts' || lbl === 'Added by you' ? 'Workout' : lbl.replace(/^Every day · /, '').replace(/^./, c => c.toUpperCase()), g.items.filter(x => !any || x.ex.ticked).map(x => x.ex.name).join(', ').slice(0, 44) + (any ? ` · ${n} of ${g.items.length}` : ''), gi === 0 && mins ? durTxt(mins) : '', 'lift'); });
-    if (wo.exercises.some(e => !e.ticked) && any) need('🏋️', `Workout ${wo.exercises.filter(e => e.ticked).length} / ${wo.exercises.length}`, 'lift');
-  } else if (wo) add('Workout', (wo.parts || []).map(p => PART_LBL[p] || p).join(', '), woMins(wo) ? durTxt(woMins(wo)) : '', 'lift');
-  else if (sick) add('Recovering', 'Rest counts today', '🤒', 'lift'); else if (day.off) add('Rest day', '', '😴', 'lift'); else need('🏋️', 'Workout', 'lift');
-  REC.forEach(([k, ic, lbl]) => { const m = recOf(d).filter(r => r.t === k).reduce((a, r) => a + num(r.m), 0); if (m) add(lbl, '', `${m} min`, 'recCard'); });
+      const lbl = grpLbl(g.k); add(lbl === 'Lifts' || lbl === 'Added by you' ? 'Workout' : lbl.replace(/^Every day · /, '').replace(/^./, c => c.toUpperCase()), g.items.filter(x => !any || x.ex.ticked).map(x => x.ex.name).join(', ').slice(0, 44) + (any ? ` · ${n} of ${g.items.length}` : ''), gi === 0 && mins ? durTxt(mins) : '', 'lift', 'wo:' + g.k); });
+    if (wo.exercises.some(e => !e.ticked) && (any || !woReal(wo))) need('🏋️', `Workout ${wo.exercises.filter(e => e.ticked).length} / ${wo.exercises.length}`, 'lift');
+  } else if (wo) add('Workout', (wo.parts || []).map(p => PART_LBL[p] || p).join(', '), woMins(wo) ? durTxt(woMins(wo)) : '', 'lift', 'woall');
+  else if (sick) add('Recovering', 'Rest counts today', '🤒', 'lift', 'sick'); else if (day.off) add('Rest day', '', '😴', 'lift', 'off'); else need('🏋️', 'Workout', 'lift');
+  REC.forEach(([k, ic, lbl]) => { const m = recOf(d).filter(r => r.t === k).reduce((a, r) => a + num(r.m), 0); if (m) add(lbl, '', `${m} min`, 'recCard', 'rec:' + k); });
   if (!recOf(d).length && !sick) need('🧖', 'Sauna, cold or meditation', 'recCard');
-  const sT = num(st.dailySteps), s = stepsOf(d); if (sT ? s >= sT : s > 0) add('Steps', sT ? 'Goal hit' : '', fmt(s), 'moveCard'); else if (sT && !sick && d === today()) need(hasAutoSteps() ? '🚶' : '⚡', hasAutoSteps() ? `Steps ${fmt(s)} / ${fmt(sT)}` : 'Set up automatic steps', hasAutoSteps() ? 'moveCard' : 'autoSteps');
-  const bT = num(st.bikeMin), bm = bikeOf(d); if (bm) add('Bike', '', `${bm} min`, 'moveCard');
+  const sT = num(st.dailySteps), s = stepsOf(d); if (sT ? s >= sT : s > 0) add('Steps', sT ? 'Goal hit' : '', fmt(s), 'moveCard', 'steps'); else if (sT && !sick && d === today()) need(hasAutoSteps() ? '🚶' : '⚡', hasAutoSteps() ? `Steps ${fmt(s)} / ${fmt(sT)}` : 'Set up automatic steps', hasAutoSteps() ? 'moveCard' : 'autoSteps');
+  const bT = num(st.bikeMin), bm = bikeOf(d); if (bm) add('Bike', '', `${bm} min`, 'moveCard', (day.bike || []).length ? 'bike' : undefined);
   (st.liftGoals || []).filter(g => !g.off && g.unit === 'day').forEach(g => { const r = dayReps(g.ex, d); if (r >= num(g.target)) add(`${g.ex}s`, 'Daily goal hit', `${r}`, 'goalsCard'); else if (!sick) need('💯', `${g.ex}s ${r} / ${g.target}`, 'goalsCard'); });
   if (d === today() && photoDue()) need('📸', 'Weekly photo', 'bpCard');
   return {rows, todo};
+}
+function dnRemove(k, d){
+  const [t, arg] = k.split(/:(.*)/), day = () => dayDoc(d);
+  if (t === 'weight' || t === 'waist') { const w = {...(S.docs.get('w_' + d) || {})}; delete w[t === 'weight' ? 'lbs' : 'waist']; if (t === 'weight') { delete w.bf; delete w.src; } (num(w.lbs) > 0 || num(w.waist) > 0) ? put('w_' + d, w) : del('w_' + d); }
+  else if (t === 'sleep') { if (S.docs.has('s_' + d)) del('s_' + d); const x = day(); if ((x.naps || []).length) { x.naps = []; put('d_' + d, x); } }
+  else if (t === 'meal') { all('food').filter(f => f.date === d && f.meal === arg).forEach(f => del(f.id)); const x = day(); if ((x.skip || []).includes(arg)) { x.skip = x.skip.filter(m => m !== arg); put('d_' + d, x); } }
+  else if (t === 'wo' || t === 'woall') { const w = dayWorkout(d); if (!w) return; const keep = t === 'woall' ? [] : (w.exercises || []).filter(e => (e.from || 'Added by you') !== arg);
+    if (keep.length) { const parts = [...new Set(keep.flatMap(e => CARDIO.has(e.name) ? ['cardio'] : (EX_PARTS[e.name] || [])))]; put(w.id, {...w, exercises:keep, parts, name:autoName(parts) || w.name}); } else del(w.id); }
+  else if (t === 'off' || t === 'sick') { const x = day(); x[t] = false; put('d_' + d, x); }
+  else if (t === 'rec') { const x = day(); x.rec = (x.rec || []).filter(r => r.t !== arg); put('d_' + d, x); }
+  else if (t === 'steps') { if (S.docs.has('steps_' + d)) del('steps_' + d); const x = day(); if (x.steps) { x.steps = 0; put('d_' + d, x); } }
+  else if (t === 'bike') { const x = day(); x.bike = []; put('d_' + d, x); }
 }
 MODALS.quick = () => {
   const k = S.quick, body = k === 'moveCard' ? (moveCard(S.date) || '<div class="empty">Set a steps or bike goal in My goals first.</div>') : k === 'recCard' ? recoveryCard(S.date) : goalsCard();
@@ -1675,7 +1689,7 @@ function logScore(d){
     {k:'Lunch', ic:'🥪', pts:1, got:ate('Lunch'), tab:'food'},
     {k:'Dinner', ic:'🍽️', pts:1, got:ate('Dinner'), tab:'food'},
     {k:'Sleep', ic:'😴', pts:1, got:(S.docs.has('s_' + d) || napMin(d) > 0) ? 1 : 0, tab:'body'},
-    {k:sick ? 'Recovering' : day.off ? 'Rest day' : 'Workout', ic:sick ? '🤒' : day.off ? '🛋️' : '🏋️', pts:2, got:rest || w ? 2 : 0, tab:'lift'},
+    {k:sick ? 'Recovering' : day.off ? 'Rest day' : 'Workout', ic:sick ? '🤒' : day.off ? '🛋️' : '🏋️', pts:2, got:rest || woReal(w) ? 2 : 0, tab:'lift'},
     {k:'Sets & reps', ic:'📝', pts:1, got:rest || hasSets ? 1 : 0, tab:'lift'},
   ];
   if (dayGoals.length) items.push({k:dayGoals.map(g => g.ex).join(' / '), ic:'💯', pts:1, got:sick || dayGoals.some(g => dayReps(g.ex, d) > 0) ? 1 : 0, tab:'goalsCard'});
@@ -2572,6 +2586,9 @@ const A = {
   planGo: a => planGo(+a.dataset.p, +a.dataset.d),
   planAddon: a => { const p = myPlans()[+a.dataset.p], ad = p && (p.addons || [])[+a.dataset.x]; if (ad) { addExercises(ad.ex, '➕ ' + ad.lbl); toast(`Added ${ad.lbl}`); } },
   slMore: () => { S.slMore = !S.slMore; render(); },
+  dnDel: a => { const k = a.dataset.k;
+    if (S.dnArm !== k) { S.dnArm = k; clearTimeout(S.dnT); S.dnT = setTimeout(() => { S.dnArm = null; if (S.tab === 'today') render(); }, 3500); return render(); }
+    S.dnArm = null; clearTimeout(S.dnT); dnRemove(k, S.date); toast('Removed'); render(); },
   woOpenEx: a => { const i = +a.dataset.i; S.woOpen = S.woOpen === i ? null : i; renderModal(); },
   woMore: a => { S.woMore = S.woMore === a.dataset.v ? '' : a.dataset.v; renderModal(); },
   woRec: a => { const inp = document.querySelector(`[data-rq="${a.dataset.v}"]`); woRecSet(a.dataset.v, inp && inp.value, true); renderModal(); },
