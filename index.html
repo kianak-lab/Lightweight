@@ -934,6 +934,7 @@ VIEWS.today = () => {
     ${todo.length ? `<div class="wsec">Still to do</div><div class="chips">${todo.map(t => `<button class="chip" data-a="lsGo" data-v="${t.tab}">${t.ic} ${esc(t.l)}</button>`).join('')}</div>` : ''}
     ${!woReal(dayWorkout(d)) && !(S.docs.get('d_' + d) || {}).off && !isSick(d) ? `<button class="btn2 full" style="margin-top:14px" data-a="offDay">😴 Mark ${d === today() ? 'today' : 'this day'} as a rest day</button>` : ''}</div>`;
   { const hr = new Date().getHours(); if (d === today() && (hr >= 19 || hr < 4)) h = sleepClockCard() + h; }
+  if (d === today()) { const fs = all('food').filter(f => f.date === d).sort((a, b) => (a.ts || 0) - (b.ts || 0)); h += eatNextCard(d, fs, sumFood(fs), st); }
   return h;
 };
 
