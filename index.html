@@ -449,6 +449,7 @@ input.wq{flex:0 0 66px;width:66px;text-align:center;padding:9px 4px;min-width:0}
 .qmod>.card{border:0!important;box-shadow:none!important;padding:0!important;background:none!important;margin:0}
 .wr span.wck{display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;font-size:14px}
 #ciCard .wr.on .wnm b{text-decoration:none;opacity:1}
+.cpbtn{flex:0 0 42px;width:42px;height:42px;border-radius:12px;background:rgba(79,195,247,.16);border:1.5px solid rgba(79,195,247,.5);display:grid;place-items:center;font-size:19px;position:relative;overflow:hidden}
 </style>
 </head>
 <body>
@@ -1584,15 +1585,15 @@ function checkInCard(d){
   const st = settings(), w = S.docs.get('w_' + d), lw = weightOnOrBefore(d), sl = S.docs.get('s_' + d);
   const lastWaist = all('weight').filter(x => num(x.waist) > 0 && x.date <= d).sort(byDate).pop();
   const hasW = w && num(w.lbs) > 0, hasWa = w && num(w.waist) > 0, hasS = sl && num(sl.hours) > 0, n = [hasW, hasWa, hasS].filter(Boolean).length;
-  const row = (on, name, sub, key, val, ph, unit, step) => `<div class="wr ${on ? 'on' : ''}"><span class="wck">✓</span><div class="wnm"><b>${name}</b><em>${sub}</em></div>
+  const row = (on, name, sub, key, val, ph, unit, step, extra) => `<div class="wr ${on ? 'on' : ''}"><span class="wck">✓</span><div class="wnm"><b>${name}</b><em>${sub}</em></div>${extra || ''}
     <input class="wq" type="number" inputmode="decimal" step="${step}" data-mc="${key}" value="${esc(val)}" placeholder="${esc(ph)}" aria-label="${name}"><span class="wu">${unit}</span></div>`;
   let h = `<div class="card" id="ciCard"><div class="ch"><h3>Morning check-in</h3><span class="mu">${n} of 3 logged</span></div>
     <div class="wbar"><i style="width:${n / 3 * 100}%"></i></div>
     ${row(hasW, 'Weight', hasW ? (w.src === 'scale' ? 'From your scale' : 'Logged') + (num(w.bf) ? ` · body fat ${w.bf}%` : '') : lw ? `Last: ${round(lw.lbs, 1)} lb · ${bpDay(lw.date)}` : 'Morning, before eating', 'weight', hasW ? w.lbs : '', lw ? round(lw.lbs, 1) : '0', 'lb', '0.1')}
     ${row(hasWa, 'Waist', hasWa ? 'Logged' : lastWaist ? `Last: ${lastWaist.waist}″ · ${bpDay(lastWaist.date)}` : 'At your belly button, relaxed', 'waist', hasWa ? w.waist : '', lastWaist ? lastWaist.waist : '0', 'in', '0.25')}
-    ${row(hasS, 'Sleep', hasS ? (sl.cpap ? `From CPAP${sl.cpap.ahi != null ? ` · AHI ${sl.cpap.ahi}` : ''}${sl.cpap.mask ? ` · mask ${esc(sl.cpap.mask)}` : ''}` : 'Logged') + (napMin(d) ? ` · + ${minTxt(napMin(d))} nap` : '') : `Last night · goal ${st.sleepTarget} hrs`, 'sleep', hasS ? round(num(sl.hours), 2) : '', String(st.sleepTarget || 8), 'hrs', '0.25')}
+    ${row(hasS, 'Sleep', hasS ? (sl.cpap ? `From CPAP${sl.cpap.ahi != null ? ` · AHI ${sl.cpap.ahi}` : ''}${sl.cpap.mask ? ` · mask ${esc(sl.cpap.mask)}` : ''}` : 'Logged') + (napMin(d) ? ` · + ${minTxt(napMin(d))} nap` : '') : (S.cpapBusy ? 'Reading your CPAP screenshot…' : 'Tap 📷 to fill it from your CPAP app'), 'sleep', hasS ? round(num(sl.hours), 2) : '', String(st.sleepTarget || 8), 'hrs', '0.25', `<label class="cpbtn filebtn" aria-label="Fill sleep from a CPAP screenshot">${S.cpapBusy ? '<span class="spin"></span>' : '📷'}<input type="file" accept="image/*" data-file="cpap" ${S.cpapBusy ? 'disabled' : ''}></label>`)}
     <div class="note">Type a number and it saves by itself.</div>
-    <div class="grid2" style="margin-top:10px"><label class="btn2 filebtn">${S.cpapBusy ? '<span class="spin"></span> Reading…' : '📷 CPAP screenshot'}<input type="file" accept="image/*" data-file="cpap" ${S.cpapBusy ? 'disabled' : ''}></label><button class="btn2 ${S.slMore ? 'on' : ''}" data-a="slMore">😴 Naps and times</button></div>`;
+    <button class="btn2 full ${S.slMore ? 'on' : ''}" style="margin-top:10px" data-a="slMore">😴 Naps and times</button>`;
   if (S.slMore) { const bed = sl && sl.bed ? sl.bed : '23:00', wake = sl && sl.wake ? sl.wake : '07:00';
     h += `<div class="wed" style="margin-top:10px"><label class="f">Add a nap</label><div class="grid3">${[[20,'20 min'],[30,'30 min'],[45,'45 min'],[60,'1 hr'],[90,'1½ hrs'],[120,'2 hrs']].map(([m,l]) => `<button class="chip" data-a="nap" data-v="${m}">+ ${l}</button>`).join('')}</div>
       ${napsOf(d).length ? `<div class="chips" style="margin-top:8px">${napsOf(d).map((x, i) => `<button class="chip napc" data-a="rmNap" data-i="${i}">😴 ${minTxt(num(x.m))} ✕</button>`).join('')}</div>` : ''}
