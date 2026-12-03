@@ -928,7 +928,8 @@ VIEWS.today = () => {
     <div class="grid2 tdt"><div class="tap" data-a="tab" data-v="food"><span>Calories</span><b>${fmt(tot.cal)}<small> / ${fmt(st.calTarget)}</small></b></div><div class="tap" data-a="tab" data-v="food"><span>Protein</span><b>${fmt(tot.p)} g<small> / ${fmt(st.proteinTarget)}</small></b></div></div>
     <div class="wsec">Done ${d === today() ? 'today' : 'this day'}</div>
     ${rows.length ? rows.map(r => { const arm = r.del && S.dnArm === r.del; return `<div class="dn tap ${arm ? 'arm' : ''}" data-a="lsGo" data-v="${r.tab}">${r.del ? `<button class="dnx" data-a="dnDel" data-k="${esc(r.del)}" aria-label="Remove ${esc(r.a)}">${arm ? '✕' : '✓'}</button>` : '<i>✓</i>'}<div><b>${esc(r.a)}</b>${arm ? '<em class="armt">Tap ✕ again to remove it</em>' : r.b ? `<em>${esc(r.b)}</em>` : ''}</div><span>${esc(r.v)}</span></div>`; }).join('') + `<div class="note">Logged something by mistake? Tap its green tick to remove it.</div>` : `<div class="empty">Nothing logged yet. Start with the buttons below.</div>`}
-    ${todo.length ? `<div class="wsec">Still to do</div><div class="chips">${todo.map(t => `<button class="chip" data-a="lsGo" data-v="${t.tab}">${t.ic} ${esc(t.l)}</button>`).join('')}</div>` : ''}</div>`;
+    ${todo.length ? `<div class="wsec">Still to do</div><div class="chips">${todo.map(t => `<button class="chip" data-a="lsGo" data-v="${t.tab}">${t.ic} ${esc(t.l)}</button>`).join('')}</div>` : ''}
+    ${!woReal(dayWorkout(d)) && !(S.docs.get('d_' + d) || {}).off && !isSick(d) ? `<button class="btn2 full" style="margin-top:14px" data-a="offDay">😴 Mark ${d === today() ? 'today' : 'this day'} as a rest day</button>` : ''}</div>`;
   return h;
 };
 
@@ -1562,7 +1563,7 @@ function todayDone(d){
   MEALS.forEach(m => { const fs = foods.filter(f => f.meal === m);
     if (fs.length) add(m, fs.map(f => f.name).join(', ').slice(0, 44), `${fmt(sumFood(fs).cal)} cal`, 'food', 'meal:' + m);
     else if (skip.includes(m)) add(m, 'Skipped', '—', 'food', 'meal:' + m); else if (m !== 'Snacks') need(m === 'Breakfast' ? '🍳' : m === 'Lunch' ? '🥪' : '🍽️', m, 'food'); });
-  const wo = dayWorkout(d);
+  const wo0 = dayWorkout(d), wo = wo0 && ((day.off || sick) && !woReal(wo0) ? null : wo0);
   if (wo && (wo.exercises || []).length) { const mins = woMins(wo), any = wo.exercises.some(e => e.ticked);
     woGroups(wo).forEach((g, gi) => { const n = g.items.filter(x => x.ex.ticked).length, logged = g.items.some(x => exCounts(x.ex) && (x.ex.sets || []).some(s => num(s.w) > 0 || num(s.r) > 0));
       if (any ? !n : !logged) return;
