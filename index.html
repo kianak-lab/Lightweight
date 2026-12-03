@@ -451,6 +451,9 @@ input.wq{flex:0 0 66px;width:66px;text-align:center;padding:9px 4px;min-width:0}
 #ciCard .wr.on .wnm b{text-decoration:none;opacity:1}
 .cpbtn{flex:0 0 42px;width:42px;height:42px;border-radius:12px;background:rgba(79,195,247,.16);border:1.5px solid rgba(79,195,247,.5);display:grid;place-items:center;font-size:19px;position:relative;overflow:hidden}
 .dnx{flex:0 0 30px;width:30px;height:30px;border-radius:50%;border:0;background:#34c759;color:#fff;font-weight:850;font-size:14px;padding:0}.dn.arm .dnx{background:#ff453a}.dn.arm{background:rgba(255,69,58,.07);border-radius:10px}.armt{color:#c22a20!important;font-weight:650}
+.scl{text-align:center;padding:4px 0 2px}.sclnow{font-size:13px;color:var(--mu);font-weight:650}.sclbig{font-size:46px;font-weight:850;letter-spacing:-1px;color:rgb(var(--sc));line-height:1.1}.sclbig small{font-size:20px;font-weight:700;margin-left:1px}
+.scllbl{font-size:14px;color:var(--mu);margin-bottom:10px}.sclbar{height:8px;border-radius:4px;background:#eef0f4;overflow:hidden}.sclbar i{display:block;height:100%;background:rgb(var(--sc))}.sclmsg{font-size:13.5px;margin-top:8px;font-weight:600}
+.sclrow{display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.sclrow input{width:auto;flex:0 0 130px}.sclrow .mu{font-size:12px}
 </style>
 </head>
 <body>
@@ -930,6 +933,7 @@ VIEWS.today = () => {
     ${rows.length ? rows.map(r => { const arm = r.del && S.dnArm === r.del; return `<div class="dn tap ${arm ? 'arm' : ''}" data-a="lsGo" data-v="${r.tab}">${r.del ? `<button class="dnx" data-a="dnDel" data-k="${esc(r.del)}" aria-label="Remove ${esc(r.a)}">${arm ? '✕' : '✓'}</button>` : '<i>✓</i>'}<div><b>${esc(r.a)}</b>${arm ? '<em class="armt">Tap ✕ again to remove it</em>' : r.b ? `<em>${esc(r.b)}</em>` : ''}</div><span>${esc(r.v)}</span></div>`; }).join('') + `<div class="note">Logged something by mistake? Tap its green tick to remove it.</div>` : `<div class="empty">Nothing logged yet. Start with the buttons below.</div>`}
     ${todo.length ? `<div class="wsec">Still to do</div><div class="chips">${todo.map(t => `<button class="chip" data-a="lsGo" data-v="${t.tab}">${t.ic} ${esc(t.l)}</button>`).join('')}</div>` : ''}
     ${!woReal(dayWorkout(d)) && !(S.docs.get('d_' + d) || {}).off && !isSick(d) ? `<button class="btn2 full" style="margin-top:14px" data-a="offDay">😴 Mark ${d === today() ? 'today' : 'this day'} as a rest day</button>` : ''}</div>`;
+  { const hr = new Date().getHours(); if (d === today() && (hr >= 19 || hr < 4)) h = sleepClockCard() + h; }
   return h;
 };
 
@@ -986,7 +990,7 @@ VIEWS.lift = () => {
 VIEWS.body = () => {
   const st = settings(), d = S.date, w = S.docs.get('w_'+d), lw = weightOnOrBefore(d), sl = S.docs.get('s_'+d);
   if (S.sqDate !== d) { S.sqDate = d; S.sq = sl ? num(sl.quality) : 0; }
-  let h = checkInCard(d) + bodyPicsCard();
+  let h = checkInCard(d) + (d === today() ? sleepClockCard() : '') + bodyPicsCard();
 
   const ws = all('weight').filter(x => num(x.lbs) > 0).sort(byDate).reverse().slice(0, 14);
   h += `<div class="card"><div class="ch"><h3>Recent weigh-ins</h3></div>${ws.length ? `<div class="list">${ws.map((x, i) => { const prev = ws[i+1]; const c = prev ? round(num(x.lbs) - num(prev.lbs), 1) : null; return `<div class="it"><div class="main"><div class="nm">${round(num(x.lbs),1)} lb${x.waist ? ` · ${esc(x.waist)}" waist` : ''}</div><div class="sm">${fmtDate(x.date)}${c !== null ? ` · ${c > 0 ? '+' : ''}${c}` : ''}</div></div><button class="x" data-a="delDoc" data-id="${esc(x.id)}">Remove</button></div>`; }).join('')}</div>` : '<div class="empty">No weigh-ins yet.</div>'}</div>`;
@@ -1625,6 +1629,25 @@ function mcSave(t){
   if (k === 'weight') { if (!(v >= 60 && v <= 700)) return t.value ? toast('That weight looks off.') : null; put('w_' + d, {...old, kind:'weight', date:d, lbs:round(v, 1), src:'manual'}); return toast('Weight saved'); }
   if (k === 'waist') { if (!(v >= 15 && v <= 80)) return t.value ? toast('That waist number looks off.') : null; put('w_' + d, {...old, kind:'weight', date:d, waist:round(v, 2)}); return toast(`Waist saved — ${round(v, 2)}″`); }
 }
+/* ---------- sleep clock: how much sleep if I go to bed now ---------- */
+const FALL_ASLEEP = 15;
+const t12 = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+function wakeTime(){ const st = settings(); if (st.wakeTime) return st.wakeTime; const s = all('sleep').filter(x => x.wake).sort(byDate).pop(); return s ? s.wake : '07:00'; }
+function sleepClockHtml(){
+  const st = settings(), now = new Date(), nowM = now.getHours() * 60 + now.getMinutes(), wake = toMin(wakeTime()), goal = num(st.sleepTarget) || 8;
+  let mins = wake - (nowM + FALL_ASLEEP); if (mins <= 0) mins += 1440;
+  const hrs = mins / 60, ok = hrs >= goal, close = !ok && hrs >= goal - 1;
+  const bedBy = wake - goal * 60 - FALL_ASLEEP, late = !ok;
+  const col = ok ? '52,199,89' : close ? '255,159,10' : '255,69,58';
+  return `<div class="scl" style="--sc:${col}"><div class="sclnow">${t12(nowM)}</div>
+    <div class="sclbig">${Math.floor(hrs)}<small>h</small> ${Math.round(mins % 60)}<small>m</small></div>
+    <div class="scllbl">of sleep if you go to bed now</div>
+    <div class="sclbar"><i style="width:${Math.min(100, hrs / goal * 100)}%"></i></div>
+    <div class="sclmsg">${ok ? `✓ That’s your ${goal} hrs` : `${round(goal - hrs, 1)} hrs short of your ${goal} hrs`} · ${late ? `bed by ${t12(bedBy)} would have got it` : `in bed by ${t12(bedBy)} still gets your ${goal}`}</div></div>
+    <div class="sclrow"><label class="f" style="margin:0">Alarm</label><input type="time" data-c="wakeTime" value="${esc(wakeTime())}"><span class="mu">Counts ${FALL_ASLEEP} min to fall asleep</span></div>`;
+}
+function sleepClockCard(){ return `<div class="card" id="sclCard"><div class="ch"><h3>🌙 Sleep clock</h3></div><div id="sclBody">${sleepClockHtml()}</div></div>`; }
+setInterval(() => { const b = document.getElementById('sclBody'); if (b && !(document.activeElement && document.activeElement.dataset && document.activeElement.dataset.c === 'wakeTime')) b.innerHTML = sleepClockHtml(); }, 30000);
 function addonsCard(){
   const list = []; myPlans().forEach((p, pi) => (p.addons || []).forEach((a, ai) => list.push({pi, ai, a})));
   if (!list.length) return '';
@@ -2753,6 +2776,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', async e => {
   const t = e.target;
   if (t.dataset.mc) { mcSave(t); return; }
+  if (t.dataset.c === 'wakeTime') { if (t.value) { put('settings', {...settings(), kind:'settings', wakeTime:t.value}); const b = document.getElementById('sclBody'); if (b) setTimeout(() => { b.innerHTML = sleepClockHtml(); }, 50); } return; }
   if (t.dataset.c === 'steps') { const d = dayDoc(S.date); d.steps = Math.max(0, Math.round(num(t.value))); put('d_'+S.date, d); }
   else if (t.dataset.c === 'notes') { const d = dayDoc(S.date); d.notes = t.value; put('d_'+S.date, d); }
   else if (t.dataset.c === 'progEx') { S.progEx = t.value; t.blur(); render(); }
