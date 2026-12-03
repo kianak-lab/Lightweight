@@ -1683,7 +1683,7 @@ function gymQR(code){ try { const q = qrcode(0, 'M'); q.addData(code); q.make();
 function gymTile(d){ const code = gymCode(), at = num((S.docs.get('d_' + d) || {}).gymIn);
   if (!code) return `<button class="gymb new" data-a="gym" aria-label="Add your gym pass">＋<span>Gym pass</span></button>`;
   const out = num((S.docs.get('d_' + d) || {}).gymOut);
-  return `<div class="gymcol"><button class="gymb ${at ? 'in' : ''}" data-a="gym" aria-label="Show gym pass">${gymQR(code)}<span>${at ? '✓ ' + gymTime(at) : 'Gym check-in'}</span></button>${at ? `<button class="gymout ${out ? 'done' : ''}" data-a="gymOut">${out ? 'Out ' + gymTime(out) : '🚪 Leaving'}</button>` : ''}</div>`; }
+  return `<div class="gymcol"><button class="gymb ${at ? 'in' : ''}" data-a="gym" aria-label="Show gym pass">${gymQR(code)}<span>${at ? '✓ ' + gymTime(at) : 'Gym check-in'}</span></button>${at ? `<button class="gymout ${out ? 'done' : ''}" data-a="${out ? 'gymEdit' : 'gymOut'}">${out ? 'Out ' + gymTime(out) : '🚪 Leaving'}</button>` : ''}</div>`; }
 function gymHM(ts){ const t = new Date(num(ts)); return String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0'); }
 /* gym in/out times fill the workout's Started / Finished so they never need typing */
 function gymSyncWo(){ const t = today(), day = S.docs.get('d_' + t) || {}, w = dayWorkout(t); if (!w || !num(day.gymIn)) return;
@@ -1697,7 +1697,10 @@ MODALS.gym = () => { const code = gymCode(), at = num((S.docs.get('d_' + today()
     ${code ? `<button class="lnk" style="margin-top:8px" data-a="gymClear">Remove my gym pass</button>` : ''}`;
   return `<div class="sh"><b>Gym pass</b><button class="btn" data-a="closeModal">Done</button></div>
     <div class="gymqr">${gymQR(code)}</div><div class="gymcode">${esc(code)}</div>
-    ${at ? `<div class="gymin">✓ Checked in at ${gymTime(at)}</div><button class="btn2 full sec" data-a="gymNow">Set check-in time to now</button>` : ''}
+    ${at ? (() => { const out = num((S.docs.get('d_' + today()) || {}).gymOut); return `<div class="gymin">✓ Checked in at ${gymTime(at)}${out ? ` · out at ${gymTime(out)}` : ''}</div>
+    <label class="f sec">Wrong time? Fix it here</label>
+    <div class="times"><div><label class="f">In</label><input type="time" data-gt="in" value="${gymHM(at)}"></div><div><label class="f">Out</label><input type="time" data-gt="out" value="${out ? gymHM(out) : ''}"></div></div>
+    <div class="note">It still stamps itself when you open your pass and tap Leaving. Change it here only if it got it wrong.</div>`; })() : ''}
     <button class="lnk" style="margin-top:10px" data-a="gymEdit">Change code</button>`; };
 MODALS.quick = () => {
   const k = S.quick, body = k === 'moveCard' ? (moveCard(S.date) || '<div class="empty">Set a steps or bike goal in My goals first.</div>') : k === 'recCard' ? recoveryCard(S.date) : goalsCard();
@@ -2662,6 +2665,7 @@ const A = {
   gymSave: () => { const v = ($('#gymIn').value || '').trim().replace(/\s+/g, '').slice(0, 80); if (!v) return toast('Enter the code.'); try { localStorage.setItem(GYMKEY, v); } catch(e) { return toast('Could not save on this phone.'); } S.gymEdit = false; toast('Gym pass saved'); renderModal(); render(); },
   gymEdit: () => { S.gymEdit = true; renderModal(); },
   gymClear: () => { try { localStorage.removeItem(GYMKEY); } catch(e) {} S.gymEdit = false; closeModal(); toast('Gym pass removed'); },
+  gymEdit: () => { S.gymEdit = false; openModal('gym'); },
   gymNow: () => { gymStamp(true); renderModal(); toast('Check-in time updated'); },
   lsGo: a => { const v = a.dataset.v; if (v === 'gym') return A.gym(); if (v === 'autoSteps') return openModal('autoSteps'); if (v === 'moveCard' || v === 'recCard' || v === 'goalsCard') { S.quick = v; return openModal('quick'); } if (v === 'bpCard') { S.tab = 'body'; render(); const el = document.getElementById(v); if (el) el.scrollIntoView({block:'start'}); return; }
     if (v.endsWith('Card')) { const el = document.getElementById(v); if (el) el.scrollIntoView({behavior:'smooth', block:'start'}); return; } S.tab = v; render(); window.scrollTo(0,0); },
@@ -2926,6 +2930,11 @@ document.addEventListener('input', e => {
 document.addEventListener('change', async e => {
   const t = e.target;
   if (t.dataset.mc) { mcSave(t); return; }
+  if (t.dataset.gt) { const v = t.value, x = dayDoc(today()); if (!v) { if (t.dataset.gt === 'out') { x.gymOut = 0; put('d_' + today(), x); gymSyncWo(); } return; }
+    const [hh, mm] = v.split(':').map(Number), dt = parseYmd(today()); dt.setHours(hh, mm, 0, 0); const ts = dt.getTime();
+    if (t.dataset.gt === 'in') { if (num(x.gymOut) && ts >= x.gymOut) return toast('Check-in has to be before you left.'); x.gymIn = ts; }
+    else { if (!num(x.gymIn) || ts <= x.gymIn) return toast('Leaving time has to be after check-in.'); x.gymOut = ts; }
+    put('d_' + today(), x); gymSyncWo(); toast('Gym time updated'); render(); setTimeout(renderModal, 30); return; }
   if (t.dataset.c === 'wakeTime') { if (t.value) { put('settings', {...settings(), kind:'settings', wakeTime:t.value}); const b = document.getElementById('sclBody'); if (b) setTimeout(() => { b.innerHTML = sleepClockHtml(); }, 50); } return; }
   if (t.dataset.c === 'steps') { const d = dayDoc(S.date); d.steps = Math.max(0, Math.round(num(t.value))); put('d_'+S.date, d); }
   else if (t.dataset.c === 'notes') { const d = dayDoc(S.date); d.notes = t.value; put('d_'+S.date, d); }
