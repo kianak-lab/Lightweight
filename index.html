@@ -827,12 +827,12 @@ const minTxt = m => m >= 60 ? `${Math.floor(m/60)} h${m % 60 ? ' ' + (m % 60) + 
 function addNap(m, start){ const d = dayDoc(S.date); d.naps = [...(d.naps || []), {m:Math.round(m), start:start || '', ts:Date.now()}]; put('d_'+S.date, d); toast(`Nap logged — ${minTxt(Math.round(m))}`); }
 
 /* ---------- recovery: sauna, cold plunge, meditation ---------- */
-const REC = [['sauna','🔥','Sauna',[10,15,20,30]],['cold','🧊','Cold plunge',[2,3,5,10]],['med','🧘','Meditation',[5,10,15,20]]];
+const REC = [['sauna','🔥','Sauna',[10,15,20,30]],['cold','🧊','Cold shower or plunge',[2,3,5,10]],['med','🧘','Meditation',[5,10,15,20]]];
 const recOf = d => ((S.docs.get('d_'+d) || {}).rec || []);
 function recoveryCard(d){
   const rs = recOf(d), pick = S.recPick && REC.find(r => r[0] === S.recPick);
   const tot = k => rs.filter(r => r.t === k).reduce((a, r) => a + num(r.m), 0);
-  return `<div class="card" id="recCard"><div class="ch"><h3>Recovery</h3><span class="mu">${rs.length ? REC.filter(r => tot(r[0])).map(r => `${r[1]} ${tot(r[0])} min`).join(' · ') : 'sauna · cold plunge · meditation'}</span></div>
+  return `<div class="card" id="recCard"><div class="ch"><h3>Recovery</h3><span class="mu">${rs.length ? REC.filter(r => tot(r[0])).map(r => `${r[1]} ${tot(r[0])} min`).join(' · ') : 'sauna · cold shower or plunge · meditation'}</span></div>
     <div class="grid3">${REC.map(([k,ic,l]) => `<button class="recb ${S.recPick === k ? 'on' : ''}" data-a="recPick" data-v="${k}"><span>${ic}</span>${l}</button>`).join('')}</div>
     ${pick ? `<div class="note" style="margin-top:10px">${pick[1]} ${pick[2]} — how long?</div><div class="grid3" style="grid-template-columns:repeat(4,1fr);margin-top:6px">${pick[3].map(m => `<button class="chip" data-a="recAdd" data-v="${m}">${m} min</button>`).join('')}</div>` : ''}
     ${rs.length ? `<div class="chips" style="margin-top:10px">${rs.map((r, i) => { const R = REC.find(x => x[0] === r.t) || ['', '•', r.t]; return `<button class="chip recc" data-a="recRm" data-i="${i}">${R[1]} ${R[2]} ${num(r.m)} min ✕</button>`; }).join('')}</div>` : ''}</div>`;
@@ -1258,7 +1258,7 @@ function insightData(){
 async function runInsights(){
   if (!S.sample || S.insBusy) return;
   S.insBusy = true; render();
-  const prompt = `You are the coach inside a personal fitness tracking app. Below is everything this person has logged (JSON). Analyze all of it together: weight trend against their goal, calories and protein against targets, what they actually eat, sleep (use totalSleepHrs, which includes naps), how well everything lines up with the goals they wrote in their own words (goals.inTheirOwnWords — make this the main focus of your advice), how often they train and which body parts get trained or neglected, rest days, recovery (sauna, cold plunge, meditation), progress on their per-week and strength goals, and their daily scorecards.
+  const prompt = `You are the coach inside a personal fitness tracking app. Below is everything this person has logged (JSON). Analyze all of it together: weight trend against their goal, calories and protein against targets, what they actually eat, sleep (use totalSleepHrs, which includes naps), how well everything lines up with the goals they wrote in their own words (goals.inTheirOwnWords — make this the main focus of your advice), how often they train and which body parts get trained or neglected, rest days, recovery (sauna, cold shower or plunge, meditation), progress on their per-week and strength goals, and their daily scorecards.
 The app only tracks: weight, food (calories and macros), sleep and naps, steps, bike minutes, workouts (body parts, exercises, sets/reps/weight), rest days, recovery sessions and goals. They use a CPAP machine; nights with a cpap object show hours on the machine, AHI (apnea events per hour) and mask fit. Mention CPAP numbers only factually (e.g. hours used, a mask leak to fix) and never diagnose; for worrying AHI trends, suggest checking with their sleep doctor. They log daily steps and bike minutes too (only if they set those goals). Never mention or ask them to log water, energy or mood, because the app has no place for them. Days marked recovering (illness, surgery or injury) are NOT misses: don't count missed workouts, rep goals or recovery sessions on those days, and be supportive about resting. Meals in skippedMeals were deliberately not eaten, not missed logs. Workouts logged as body parts only, without sets, still count as a workout done. Anything they did not log counts as NOT DONE: a day with no workout and no rest day marked is a missed gym day, no weigh-in is a missed weigh-in, no sleep entry is a missed sleep log, a meal slot with nothing logged is a missed log. Either they didn't have time or didn't make the effort; say so plainly and count those misses in your numbers (for example "logged food on 4 of 14 days"). Still give the full analysis of everything that was logged. A sleep number that looks impossible is probably a logging mistake; mention it at most once, briefly.
 Write for a regular person in plain, direct language. Be specific: quote their real numbers and dates. Look for links between areas (for example sleep vs energy, protein vs target, training frequency vs body parts missed). Be encouraging but honest. If there is little data, say what you can and say which things to log to get better insights. Never recommend extreme dieting, very low calories, or rapid weight loss; keep advice moderate and sensible, and do not give medical advice.
 Reply with JSON only, no other text, exactly this shape: {"headline": "one sentence summing up how they are doing", "wins": ["2-4 short things going well, with numbers"], "watch": ["2-4 short things to watch, fix or that were missed, with numbers"], "next": ["3 concrete actions for the coming week"]}. Keep every item under 40 words.
@@ -2216,7 +2216,7 @@ MODALS.settings = () => {
 };
 
 /* ---------- goals ---------- */
-const WEEKLY = [['gymPerWeek','🏋️','Gym days'],['saunaPerWeek','🔥','Sauna'],['coldPerWeek','🧊','Cold plunge'],['medPerWeek','🧘','Meditation']];
+const WEEKLY = [['gymPerWeek','🏋️','Gym days'],['saunaPerWeek','🔥','Sauna'],['coldPerWeek','🧊','Cold shower or plunge'],['medPerWeek','🧘','Meditation']];
 function weekCounts(){
   const ws = weekStart(today()), days = Array.from({length:7}, (_, i) => addDays(ws, i)).filter(d => d <= today());
   const gym = new Set(workouts().filter(w => w.date >= ws && w.date <= today()).map(w => w.date)).size;
