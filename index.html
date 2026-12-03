@@ -943,7 +943,7 @@ VIEWS.today = () => {
     ${rows.length ? rows.map(r => { const arm = r.del && S.dnArm === r.del; return `<div class="dn tap ${arm ? 'arm' : ''}" data-a="lsGo" data-v="${r.tab}">${r.del ? `<button class="dnx" data-a="dnDel" data-k="${esc(r.del)}" aria-label="Remove ${esc(r.a)}">${arm ? '✕' : '✓'}</button>` : '<i>✓</i>'}<div><b>${esc(r.a)}</b>${arm ? '<em class="armt">Tap ✕ again to remove it</em>' : r.b ? `<em>${esc(r.b)}</em>` : ''}</div><span>${esc(r.v)}</span></div>`; }).join('') + `<div class="note">Logged something by mistake? Tap its green tick to remove it.</div>` : `<div class="empty">Nothing logged yet. Start with the buttons below.</div>`}
     ${todo.length ? `<div class="wsec">Still to do</div><div class="chips">${todo.map(t => `<button class="chip" data-a="lsGo" data-v="${t.tab}">${t.ic} ${esc(t.l)}</button>`).join('')}</div>` : ''}
     ${!woReal(dayWorkout(d)) && !(S.docs.get('d_' + d) || {}).off && !isSick(d) ? `<button class="btn2 full" style="margin-top:14px" data-a="offDay">😴 Mark ${d === today() ? 'today' : 'this day'} as a rest day</button>` : ''}</div>`;
-  { const hr = new Date().getHours(); if (d === today() && (hr >= 19 || hr < 4)) h = sleepClockCard() + h; }
+  { const nw = new Date(), mn = nw.getHours()*60 + nw.getMinutes(); if (d === today() && (mn >= 18*60+30 || mn < 4*60)) h = sleepClockCard() + h; }
   if (d === today()) { const fs = all('food').filter(f => f.date === d).sort((a, b) => (a.ts || 0) - (b.ts || 0)); h += eatNextCard(d, fs, sumFood(fs), st); }
   return h;
 };
