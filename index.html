@@ -2239,7 +2239,7 @@ function startRest(sec){
 function openFood(meal, id){
   const f = id ? S.docs.get(id) : null;
   S.foodId = id || null;
-  S.food = f ? {meal:f.meal || 'Snacks', name:f.name || '', cal:f.cal ?? '', p:f.p ?? '', c:f.c ?? '', f:f.f ?? '', desc:'', img:null, imgUrl:null, note:''} : {meal: meal || guessMeal(), name:'', cal:'', p:'', c:'', f:'', desc:'', img:null, imgUrl:null, note:''};
+  S.food = f ? {meal:f.meal || 'Snacks', name:f.name || '', cal:f.cal ?? '', p:f.p ?? '', c:f.c ?? '', f:f.f ?? '', desc:'', img:null, imgUrl:null, note:'', clar:f.clar || ''} : {meal: meal || guessMeal(), name:'', cal:'', p:'', c:'', f:'', desc:'', img:null, imgUrl:null, note:''};
   openModal('food');
 }
 MODALS.food = () => {
@@ -2248,6 +2248,10 @@ MODALS.food = () => {
     <div class="chips">${MEALS.map(m => `<button class="chip ${f.meal===m?'on':''}" data-a="meal" data-v="${m}">${m}</button>`).join('')}</div>`;
   const ed = S.foodId ? S.docs.get(S.foodId) : null;
   if (ed && ed.photo) h += `<img class="preview" style="max-height:28vh;margin-bottom:10px" src="${blobUrl(ed.photo)}" alt="">`;
+  if (ed && S.sample) h += `<div class="ai sec"><div class="ch" style="margin-bottom:6px"><h3>✏️ Clarify for AI</h3></div>
+    <textarea data-fd="clar" placeholder="e.g. 1 cup Greek yogurt, 13 g protein per half cup, about ¼ cup granola">${esc(f.clar || '')}</textarea>
+    <button class="btn full" style="margin-top:8px" data-a="clarFood" ${f.busy ? 'disabled' : ''}>${f.busy ? '<span class="spin"></span> Updating numbers…' : 'Update the numbers'}</button>
+    <div class="note">Tell it amounts or label numbers. It uses what you say over its guess from the photo.</div></div>`;
   if (S.sample && !S.foodId) {
     h += `<div class="ai sec"><div class="ch" style="margin-bottom:8px"><h3>Estimate with AI</h3></div>
       <textarea data-fd="desc" placeholder="Describe it, e.g. 2 eggs, 2 slices whole wheat toast with butter, coffee with milk">${esc(f.desc)}</textarea>
@@ -2315,7 +2319,8 @@ async function saveFood(force){
       const r = await aiApi.json(`You estimate nutrition for a personal food log. An earlier guess for this meal was wrong.
 The earlier guess was: "${String(old.name || '').slice(0, 120)}" (${num(old.cal)} cal).
 The person says what they actually ate: """${f.name.trim().slice(0, 300)}"""
-${img ? 'A photo of the meal is attached. Trust the person\'s words for WHAT the foods are, and use the photo to judge portion sizes. If the photo shows leftovers (a peel, core, wrapper, empty bowl), they ate the food that came with it.' : 'Assume typical portions.'}
+${String(f.clar || '').trim() ? `The person added these details. Treat their amounts and label numbers as exact and do the math from them (e.g. if half a cup has 13 g protein, a full cup has 26 g), then add the rest of the meal on top: """${String(f.clar).trim().slice(0, 500)}"""
+` : ''}${img ? 'A photo of the meal is attached. Trust the person\'s words for WHAT the foods are, and use the photo to judge portion sizes. If the photo shows leftovers (a peel, core, wrapper, empty bowl), they ate the food that came with it.' : 'Assume typical portions.'}
 Reply with JSON only: {"cal": integer calories, "p": integer grams protein, "c": integer grams carbs, "f": integer grams fat}`, img ? {images:[img]} : {});
       if (!r || typeof r !== 'object') throw new Error('bad');
       vals = {cal:Math.round(num(r.cal)), p:Math.round(num(r.p)), c:Math.round(num(r.c)), f:Math.round(num(r.f))};
@@ -2326,7 +2331,7 @@ Reply with JSON only: {"cal": integer calories, "p": integer grams protein, "c":
     }
     f.busy = false;
   }
-  put(id, {...(old || {}), kind:'food', date: old ? old.date : S.date, meal:f.meal, name:f.name.trim(), ...vals, ts: old ? old.ts : Date.now()});
+  put(id, {...(old || {}), kind:'food', date: old ? old.date : S.date, meal:f.meal, name:f.name.trim(), ...vals, ...(String(f.clar || '').trim() ? {clar:String(f.clar).trim()} : {}), ts: old ? old.ts : Date.now()});
   toast(fid ? (renamed && numsSame ? `Updated — ${fmt(vals.cal)} cal` : 'Saved') : `Added to ${f.meal}`);
   if (S.food === f) closeModal();
 }
@@ -2701,6 +2706,7 @@ const A = {
   clearImg: () => { S.food.img = null; S.food.imgUrl = null; renderModal(); },
   saveFood: () => saveFood(),
   redoFood: () => saveFood(true),
+  clarFood: () => { if (!String(S.food.clar || '').trim()) return toast('Type what to fix first.'); saveFood(true); },
   delFood: a => { if (armDelete(a)) { del(S.foodId); closeModal(); } },
   newWo: () => { S.tab = S.tab === 'today' ? 'today' : 'lift'; newWorkout(false); },
   repeatWo: () => newWorkout(true),
