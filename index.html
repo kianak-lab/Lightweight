@@ -437,7 +437,7 @@ main > .card:not(.sb):not(.ai):nth-of-type(5n+5){--t:#d9541f}
 .wkex div{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid rgba(0,0,0,.07);font-size:14.5px}.wkex div:first-child{border-top:0}.wkex em{font-style:normal;color:var(--mu);white-space:nowrap}
 .wkr{display:grid;grid-template-columns:40px 1fr 22px;gap:8px;align-items:baseline;padding:7px 4px;border-top:1px solid var(--line);font-size:13.5px}.wkr:first-child{border-top:0}.wkr span{color:var(--mu);line-height:1.35}.wkr.cur{background:rgba(198,244,50,.14);border-radius:8px}.wkr i{font-style:normal;color:#34c759;font-weight:850}
 .lgp{grid-column:1/-1;justify-self:start;background:none;border:0;color:var(--blue);font-size:13px;font-weight:650;padding:2px 0}.lgoff input,.lgoff .lgu{opacity:.45}
-.wsub{font-size:12.5px;color:var(--mu);font-weight:650}.wbar{height:8px;border-radius:4px;background:#eef0f4;overflow:hidden;margin-top:4px}.wbar i{display:block;height:100%;background:#34c759;transition:width .25s}.wcnt{font-size:13px;color:var(--mu);margin-top:5px}.wfin{display:flex;align-items:center;gap:6px;margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(52,199,89,.12);font-size:14px}.wfin .lnk{margin-left:auto}.wskip{font-size:13px;color:var(--mu);padding:8px 0 2px}.wfinbtn{margin-top:14px}
+.wsub{font-size:12.5px;color:var(--mu);font-weight:650}.wbar{height:8px;border-radius:4px;background:#eef0f4;overflow:hidden;margin-top:4px}.wbar i{display:block;height:100%;background:#34c759;transition:width .25s}.drtop{display:flex;gap:12px;align-items:center}.drg{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:22px;background:var(--ac);color:#111}.wcnt{font-size:13px;color:var(--mu);margin-top:5px}.wfin{display:flex;align-items:center;gap:6px;margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(52,199,89,.12);font-size:14px}.wfin .lnk{margin-left:auto}.wskip{font-size:13px;color:var(--mu);padding:8px 0 2px}.wfinbtn{margin-top:14px}
 .wsec{font-size:12.5px;font-weight:700;color:var(--mu);margin:18px 0 2px}
 .wr{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
 .wck{flex:0 0 32px;width:32px;height:32px;border-radius:50%;border:2px solid #c3cad6;background:none;color:transparent;font-size:16px;font-weight:850;padding:0}
@@ -946,6 +946,7 @@ VIEWS.today = () => {
     ${!woReal(dayWorkout(d)) && !(S.docs.get('d_' + d) || {}).off && !isSick(d) ? `<button class="btn2 full" style="margin-top:14px" data-a="offDay">😴 Mark ${d === today() ? 'today' : 'this day'} as a rest day</button>` : ''}</div>`;
   { const nw = new Date(), mn = nw.getHours()*60 + nw.getMinutes(); if (d === today() && (mn >= 18*60+30 || mn < 4*60)) h = sleepClockCard() + h; }
   if (d === today()) { const fs = all('food').filter(f => f.date === d).sort((a, b) => (a.ts || 0) - (b.ts || 0)); h += eatNextCard(d, fs, sumFood(fs), st); }
+  h += dayReviewCard(d);
   return h;
 };
 
@@ -1286,6 +1287,47 @@ Data: ${JSON.stringify(insightData())}`;
     else toast('Couldn’t analyze right now (' + String((e && e.message) || 'error').slice(0, 80) + '). Try again.');
   }
   S.insBusy = false; render();
+}
+/* ---------- AI review of one day (bottom of Today) ---------- */
+function dayReviewData(d){
+  const st = settings(), sc = logScore(d), td = todayDone(d), day = S.docs.get('d_' + d) || {}, w = dayWorkout(d), s = S.docs.get('s_' + d), wt = S.docs.get('w_' + d) || {};
+  const foods = all('food').filter(f => f.date === d).sort((a, b) => (a.ts || 0) - (b.ts || 0)), tot = sumFood(foods), full = insightData();
+  return {date:d, isToday:d === today(), timeNow:new Date().toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}),
+    loggingScoreOutOf10:sc.score, scoreItems:sc.items.map(x => `${x.k}: ${x.got}/${x.pts}`), bonusRecovery:sc.bonus,
+    done:td.rows.map(r => [r.a, r.b, r.v].filter(Boolean).join(' · ')), notDone:td.todo.map(t => t.l),
+    goals:full.goals, targets:{calories:st.calTarget, proteinG:st.proteinTarget, sleepHours:st.sleepTarget, steps:num(st.dailySteps) || null},
+    food:{totals:{cal:Math.round(tot.cal), protein:Math.round(tot.p), carbs:Math.round(tot.c), fat:Math.round(tot.f)}, items:foods.map(f => `${f.meal || ''}: ${String(f.name).slice(0, 50)} (${Math.round(num(f.cal))} cal, ${Math.round(num(f.p))} g protein)`), skippedMeals:day.skip || []},
+    weightLb:num(wt.lbs) || null, waistIn:num(wt.waist) || null, sleep:s ? {hours:round(sleepTotal(d), 2), cpap:s.cpap || undefined} : null, napMinutes:napMin(d) || null,
+    steps:stepsOf(d) || null, gym:num(day.gymIn) ? `${gymTime(day.gymIn)}${num(day.gymOut) ? ' to ' + gymTime(day.gymOut) : ''}` : null,
+    workout:w ? {finishedEarly:!!w.finished, done:(w.exercises || []).filter(exCounts).map(e => `${e.name}: ${setsStr((e.sets || []).filter(x => num(x.r) > 0 || num(x.w) > 0)) || 'ticked'}`), skipped:(w.exercises || []).filter(e => !exCounts(e)).map(e => e.name)} : null,
+    restDay:!!day.off, recovering:!!day.sick, recovery:recOf(d).map(r => `${r.t} ${r.m} min`), recoverySkippedNoTime:!!day.recSkip,
+    last7DaysForContext:full.last14Days.slice(-8, -1), weightTrendPerWeekLb:full.weightChangePerWeekLb};
+}
+async function runDayReview(d){
+  if (!S.sample || S.drBusy) return; S.drBusy = true; render();
+  const prompt = `You are the coach inside a personal fitness app. Review ONE day for this person: ${d === today() ? 'today (the day may not be over; it is ' + new Date().toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}) + ' now)' : d}.
+Judge the day against their goals, especially goals.inTheirOwnWords (losing the gut and waist). Look at food vs calorie and protein targets, what they actually ate, the workout (what was done and what was skipped), steps, sleep and CPAP hours, recovery, weigh-in and waist. Anything not logged counts as not done. A recovering day is not a miss. Use last7DaysForContext only to compare with recent days.
+Plain, direct words for a regular person. Quote real numbers. Encouraging but honest. No medical advice, no extreme dieting. Never mention water, energy or mood.
+Reply with JSON only, exactly: {"grade": "A, B, C, D or F for how well the day served their goals", "verdict": "one sentence on how the day went", "good": ["2-3 short wins with numbers"], "missed": ["1-3 short things missed or off target, with numbers"], "tomorrow": "one concrete thing to do tomorrow"}. Keep every item under 30 words.
+Data: ${JSON.stringify(dayReviewData(d))}`;
+  try {
+    const r = await S.sample.json(prompt, {modelTier:'default', cache:false});
+    if (!r || typeof r !== 'object') throw new Error('bad');
+    const arr = a => (Array.isArray(a) ? a : []).slice(0, 4).map(x => String(x).slice(0, 240));
+    put('dr_' + d, {kind:'dayreview', date:d, grade:String(r.grade || '').slice(0, 2), verdict:String(r.verdict || '').slice(0, 300), good:arr(r.good), missed:arr(r.missed), tomorrow:String(r.tomorrow || '').slice(0, 300), ts:Date.now()});
+  } catch(e) { toast('Couldn’t review the day right now (' + String((e && e.message) || 'error').slice(0, 60) + '). Try again.'); }
+  S.drBusy = false; render(); setTimeout(() => { const c = document.getElementById('dayReview'); if (c) c.scrollIntoView({behavior:'smooth', block:'start'}); }, 60);
+}
+function dayReviewCard(d){
+  if (!S.sample) return '';
+  const r = S.docs.get('dr_' + d), lst = (items, cls) => (items || []).map(x => `<div class="insi ${cls}">${esc(x)}</div>`).join('');
+  let h = `<div class="card ai" id="dayReview"><div class="ch"><h3>🧠 How ${d === today() ? 'today' : 'this day'} went</h3>${r ? `<span class="mu">${ago(r.ts)}</span>` : ''}</div>`;
+  if (r) h += `<div class="drtop">${r.grade ? `<b class="drg">${esc(r.grade)}</b>` : ''}<div style="font-size:16px;font-weight:650">${esc(r.verdict)}</div></div>
+    ${r.good.length ? `<div class="sec"><label class="f" style="color:#34c759">Went well</label>${lst(r.good)}</div>` : ''}
+    ${r.missed.length ? `<div class="sec"><label class="f" style="color:var(--warn)">Missed</label>${lst(r.missed)}</div>` : ''}
+    ${r.tomorrow ? `<div class="sec"><label class="f" style="color:var(--blue)">Tomorrow</label><div class="insi">${esc(r.tomorrow)}</div></div>` : ''}`;
+  h += `<button class="btn full sec" data-a="dayReview" ${S.drBusy ? 'disabled' : ''}>${S.drBusy ? '<span class="spin"></span> Looking at your day…' : r ? '✨ Review again' : `✨ How did ${d === today() ? 'today' : 'this day'} go?`}</button>`;
+  return h + `</div>`;
 }
 function insightCard(){
   const r = S.docs.get('insight');
@@ -2794,6 +2836,7 @@ const A = {
   mealRetry: () => { const j = S.mealJob; if (j) photoMeal(j.meal, j.blob); },
   mealManual: () => { const j = S.mealJob; S.mealJob = null; openFood(j ? j.meal : guessMeal()); },
   insights: () => runInsights(),
+  dayReview: () => runDayReview(S.date),
   otherEx: () => { S.showOther = true; $('#exPick').innerHTML = exPickHtml(); const i = $('#exIn'); if (i) i.focus(); },
   pickEx: a => {
     const name = a.dataset.v, idx = S.wo.exercises.findIndex(e => e.name === name);
