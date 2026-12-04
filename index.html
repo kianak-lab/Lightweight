@@ -844,7 +844,8 @@ function recoveryCard(d){
   return `<div class="card" id="recCard"><div class="ch"><h3>Recovery</h3><span class="mu">${rs.length ? REC.filter(r => tot(r[0])).map(r => `${r[1]} ${tot(r[0])} min`).join(' · ') : 'sauna · cold shower or plunge · meditation'}</span></div>
     <div class="grid3">${REC.map(([k,ic,l]) => `<button class="recb ${S.recPick === k ? 'on' : ''}" data-a="recPick" data-v="${k}"><span>${ic}</span>${l}</button>`).join('')}</div>
     ${pick ? `<div class="note" style="margin-top:10px">${pick[1]} ${pick[2]} — how long?</div><div class="grid3" style="grid-template-columns:repeat(4,1fr);margin-top:6px">${pick[3].map(m => `<button class="chip" data-a="recAdd" data-v="${m}">${m} min</button>`).join('')}</div>` : ''}
-    ${rs.length ? `<div class="chips" style="margin-top:10px">${rs.map((r, i) => { const R = REC.find(x => x[0] === r.t) || ['', '•', r.t]; return `<button class="chip recc" data-a="recRm" data-i="${i}">${R[1]} ${R[2]} ${num(r.m)} min ✕</button>`; }).join('')}</div>` : ''}</div>`;
+    ${rs.length ? `<div class="chips" style="margin-top:10px">${rs.map((r, i) => { const R = REC.find(x => x[0] === r.t) || ['', '•', r.t]; return `<button class="chip recc" data-a="recRm" data-i="${i}">${R[1]} ${R[2]} ${num(r.m)} min ✕</button>`; }).join('')}</div>` : ''}
+    ${rs.length ? '' : (S.docs.get('d_' + d) || {}).recSkip ? `<div class="wfin" style="background:#f1f3f6">⏭️ <b>Skipped today</b><button class="lnk" data-a="recSkip">Undo</button></div>` : `<button class="btn2 full" style="margin-top:10px" data-a="recSkip">Didn't have time today</button>`}</div>`;
 }
 
 /* ---------- workout calendar ---------- */
@@ -1594,7 +1595,7 @@ function todayDone(d){
   } else if (wo) add('Workout', (wo.parts || []).map(p => PART_LBL[p] || p).join(', '), woMins(wo) ? durTxt(woMins(wo)) : '', 'lift', 'woall');
   else if (sick) add('Recovering', 'Rest counts today', '🤒', 'lift', 'sick'); else if (day.off) add('Rest day', '', '😴', 'lift', 'off'); else need('🏋️', 'Workout', 'lift');
   REC.forEach(([k, ic, lbl]) => { const m = recOf(d).filter(r => r.t === k).reduce((a, r) => a + num(r.m), 0); if (m) add(lbl, '', `${m} min`, 'recCard', 'rec:' + k); });
-  if (!recOf(d).length && !sick) need('🧖', 'Sauna, cold or meditation', 'recCard');
+  if (!recOf(d).length && !sick) { if (day.recSkip) add('Recovery', 'Skipped · no time today', '⏭️', 'recCard', 'recskip'); else need('🧖', 'Sauna, cold or meditation', 'recCard'); }
   const sT = num(st.dailySteps), s = stepsOf(d); if (sT ? s >= sT : s > 0) add('Steps', sT ? 'Goal hit' : '', fmt(s), 'moveCard', 'steps'); else if (sT && !sick && d === today()) need(hasAutoSteps() ? '🚶' : '⚡', hasAutoSteps() ? `Steps ${fmt(s)} / ${fmt(sT)}` : 'Set up automatic steps', hasAutoSteps() ? 'moveCard' : 'autoSteps');
   const bT = num(st.bikeMin), bm = bikeOf(d); if (bm) add('Bike', '', `${bm} min`, 'moveCard', (day.bike || []).length ? 'bike' : undefined);
   (st.liftGoals || []).filter(g => !g.off && g.unit === 'day').forEach(g => { const r = dayReps(g.ex, d); if (r >= num(g.target)) add(`${g.ex}s`, 'Daily goal hit', `${r}`, 'goalsCard'); else if (!sick) need('💯', `${g.ex}s ${r} / ${g.target}`, 'goalsCard'); });
@@ -1613,6 +1614,7 @@ function dnRemove(k, d){
   else if (t === 'steps') { if (S.docs.has('steps_' + d)) del('steps_' + d); const x = day(); if (x.steps) { x.steps = 0; put('d_' + d, x); } }
   else if (t === 'bike') { const x = day(); x.bike = []; put('d_' + d, x); }
   else if (t === 'gym') { const x = day(); x.gymIn = 0; x.gymOut = 0; put('d_' + d, x); }
+  else if (t === 'recskip') { const x = day(); x.recSkip = false; put('d_' + d, x); }
 }
 /* ---------- hype: big lines on screen + your own voice clips when you tick an exercise; playlist button ---------- */
 const HYPE_LINES = ['You’re doing so good.', 'Wow. Look at what you’re doing now.', 'I can’t believe you’re pushing this much.', 'Lightweight, baby.', 'That’s how it’s done.', 'One more down. Keep going.'];
@@ -2730,6 +2732,7 @@ const A = {
   },
   dpFull: () => { const ds = S.pickDay; S.date = ds; const w = dayWorkout(ds); if (w) openWorkout(w.id); else newWorkout(false); },
   recPick: a => { S.recPick = S.recPick === a.dataset.v ? null : a.dataset.v; render(); },
+  recSkip: () => { const d = dayDoc(S.date); d.recSkip = !d.recSkip; put('d_' + S.date, d); if (d.recSkip) toast('Recovery skipped for today'); render(); if (S.modal) renderModal(); },
   recAdd: a => { const k = S.recPick; if (!k) return; const d = dayDoc(S.date); d.rec = [...(d.rec || []), {t:k, m:+a.dataset.v, ts:Date.now()}]; put('d_'+S.date, d); S.recPick = null; const R = REC.find(x => x[0] === k); toast(`${R[1]} ${R[2]} logged — ${a.dataset.v} min`); },
   recRm: a => { const d = dayDoc(S.date); d.rec = (d.rec || []).filter((_, i) => i !== +a.dataset.i); put('d_'+S.date, d); },
   suggest: () => suggestFood(),
