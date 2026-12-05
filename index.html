@@ -437,7 +437,7 @@ main > .card:not(.sb):not(.ai):nth-of-type(5n+5){--t:#d9541f}
 .wkex div{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid rgba(0,0,0,.07);font-size:14.5px}.wkex div:first-child{border-top:0}.wkex em{font-style:normal;color:var(--mu);white-space:nowrap}
 .wkr{display:grid;grid-template-columns:40px 1fr 22px;gap:8px;align-items:baseline;padding:7px 4px;border-top:1px solid var(--line);font-size:13.5px}.wkr:first-child{border-top:0}.wkr span{color:var(--mu);line-height:1.35}.wkr.cur{background:rgba(198,244,50,.14);border-radius:8px}.wkr i{font-style:normal;color:#34c759;font-weight:850}
 .lgp{grid-column:1/-1;justify-self:start;background:none;border:0;color:var(--blue);font-size:13px;font-weight:650;padding:2px 0}.lgoff input,.lgoff .lgu{opacity:.45}
-.wsub{font-size:12.5px;color:var(--mu);font-weight:650}.wbar{height:8px;border-radius:4px;background:#eef0f4;overflow:hidden;margin-top:4px}.wbar i{display:block;height:100%;background:#34c759;transition:width .25s}.drtop{display:flex;gap:12px;align-items:center}.drg{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:22px;background:var(--ac);color:#111}.wcnt{font-size:13px;color:var(--mu);margin-top:5px}.wfin{display:flex;align-items:center;gap:6px;margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(52,199,89,.12);font-size:14px}.wfin .lnk{margin-left:auto}.wskip{font-size:13px;color:var(--mu);padding:8px 0 2px}.wfinbtn{margin-top:14px}
+.wsub{font-size:12.5px;color:var(--mu);font-weight:650}.wbar{height:8px;border-radius:4px;background:#eef0f4;overflow:hidden;margin-top:4px}.wbar i{display:block;height:100%;background:#34c759;transition:width .25s}.ikbig{font-size:17px}.ikt{background:#fff;border-radius:12px;padding:10px;text-align:center}.ikt b{display:block;font-size:22px}.ikt span{font-size:12.5px;color:var(--mu)}.ikday{margin-top:10px}.ikday>span{color:var(--mu);font-size:13.5px}.ikmeal{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;background:none;border:0;border-top:1px solid rgba(0,0,0,.07);padding:8px 0;font:inherit;font-size:14.5px;color:inherit}.ikml .ikmeal:first-child{border-top:0}.ikmeal em{flex:none;font-style:normal;color:var(--mu);font-size:13px;white-space:nowrap}.drtop{display:flex;gap:12px;align-items:center}.drg{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:22px;background:var(--ac);color:#111}.wcnt{font-size:13px;color:var(--mu);margin-top:5px}.wfin{display:flex;align-items:center;gap:6px;margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(52,199,89,.12);font-size:14px}.wfin .lnk{margin-left:auto}.wskip{font-size:13px;color:var(--mu);padding:8px 0 2px}.wfinbtn{margin-top:14px}
 .wsec{font-size:12.5px;font-weight:700;color:var(--mu);margin:18px 0 2px}
 .wr{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
 .wck{flex:0 0 32px;width:32px;height:32px;border-radius:50%;border:2px solid #c3cad6;background:none;color:transparent;font-size:16px;font-weight:850;padding:0}
@@ -585,7 +585,7 @@ function startApp(session){
     S.docs = m;
     const first = !S.loaded; S.loaded = true; clearTimeout(t); banner('');
     if (first) { setTimeout(mergeDayDupes, 600); setTimeout(pauseOnce, 900); setTimeout(gutOnce, 1400); setTimeout(steps8kOnce, 1900); setTimeout(musicOnce, 2400); setTimeout(unmixOnce, 2900); }
-    if (first && !num((S.docs.get('settings') || {}).goalWeight)) setTimeout(() => { if (!S.modal) { S.setup = true; openGoals(); } }, 1200);
+    if (first && !num((S.docs.get('settings') || {}).goalWeight) && !(S.docs.get('settings') || {}).intakeSkip) setTimeout(() => { if (!S.modal) openIntake(); }, 1200);
     if (first && S.pendingImport) setTimeout(() => openModal('importOld'), 300);
     scheduleRender(); scheduleCrewSync();
   }, err => { clearTimeout(t); S.loaded = true; banner('Couldn’t load your data. Check your connection and reopen the app.'); scheduleRender(); });
@@ -974,7 +974,7 @@ VIEWS.food = () => {
   const pdays = Object.keys(byDay).sort().reverse().slice(0, 21);
   if (pdays.length) h += `<div class="card"><div class="ch"><h3>Photo diary</h3><span class="mu">tap a day</span></div><div class="list">${pdays.map(dd => { const fs = byDay[dd].sort((a, b) => (a.ts || 0) - (b.ts || 0)), tot = sumFood(all('food').filter(f => f.date === dd));
     return `<div class="it tap ${dd === d ? 'pdsel' : ''}" data-a="foodDay" data-v="${dd}"><div class="stack">${fs.slice(0, 4).map((f, i) => `<img src="${blobUrl(f.photo)}" alt="" loading="lazy" style="z-index:${10 - i}">`).join('')}${fs.length > 4 ? `<span>+${fs.length - 4}</span>` : ''}</div><div class="main"><div class="nm">${dd === today() ? 'Today' : fmtDate(dd)}</div><div class="sm">${fmt(tot.cal)} cal · ${fmt(tot.p)} g protein</div></div><span class="mu">›</span></div>`; }).join('')}</div></div>`;
-  h += eatNextCard(d, foods, tot, st);
+  h += mealPlanCard(d) + eatNextCard(d, foods, tot, st);
   return h;
 };
 
@@ -1018,7 +1018,7 @@ VIEWS.body = () => {
 
 VIEWS.prog = () => {
   const st = settings(), t = today();
-  const goalsTop = goalsCard();
+  const goalsTop = myPlanCard() + goalsCard();
   const ws = all('weight').filter(w => num(w.lbs) > 0).sort(byDate);
   const cur = ws[ws.length-1];
   let h = goalsTop;
@@ -1329,6 +1329,177 @@ function dayReviewCard(d){
   h += `<button class="btn full sec" data-a="dayReview" ${S.drBusy ? 'disabled' : ''}>${S.drBusy ? '<span class="spin"></span> Looking at your day…' : r ? '✨ Review again' : `✨ How did ${d === today() ? 'today' : 'this day'} go?`}</button>`;
   return h + `</div>`;
 }
+/* ---------- new-user intake: a few questions, then a routine, meal plan and timeline ---------- */
+const IK_FOCUS = ['Lose fat','Lose my gut','Build muscle','Get stronger','Tone up','More energy','Better sleep','Get fitter'];
+const IK_DAYS = {2:['Mon','Thu'], 3:['Mon','Wed','Fri'], 4:['Mon','Tue','Thu','Fri'], 5:['Mon','Tue','Wed','Thu','Fri'], 6:['Mon','Tue','Wed','Thu','Fri','Sat']};
+const IK_PLACE = [['gym','🏋️ Gym'],['home','🏠 Home with dumbbells'],['none','🤸 No equipment']];
+const IK_LEVEL = [['new','New to it'],['some','Some experience'],['exp','Experienced']];
+function openIntake(){
+  const st = settings(), cur = all('weight').filter(w => num(w.lbs) > 0).sort(byDate).pop(), old = st.intake || {};
+  S.ik = {step:0, sex:old.sex || '', age:old.age || '', hFt:old.hFt || '', hIn:old.hIn ?? '', lbs:(cur && cur.lbs) || old.lbs || '', goal:st.goalWeight || '', focus:[...(old.focus || [])], improve:old.improve || '', days:old.days || 3, place:old.place || 'gym', level:old.level || 'new', limits:old.limits || '', avoid:st.avoidFoods || '', busy:false, plan:null};
+  openModal('intake');
+}
+function ikNumbers(k){
+  const lbs = num(k.lbs), age = num(k.age), cm = (num(k.hFt) * 12 + num(k.hIn)) * 2.54, kg = lbs / 2.2046, male = k.sex !== 'f';
+  const bmr = 10 * kg + 6.25 * cm - 5 * age + (male ? 5 : -161), tdee = bmr * (1.375 + (k.days >= 5 ? .175 : k.days >= 3 ? .1 : 0));
+  const minHealthy = Math.ceil(18.5 * (cm / 100) ** 2 * 2.2046), notes = [];
+  let goal = num(k.goal), cal, rate = 0, dir = 'hold';
+  if (goal < minHealthy) { goal = Math.min(lbs, minHealthy); notes.push(`Your goal was below a healthy weight for your height, so this plan aims for ${goal} lb.`); }
+  if (age < 18) { cal = tdee; goal = lbs; notes.push('Because you’re under 18, this plan keeps your food at a normal level and focuses on training and good habits. Talk to a parent or doctor about any weight goal.'); }
+  else if (goal < lbs - 2) { dir = 'lose'; const floor = male ? 1500 : 1200; cal = Math.max(floor, tdee - Math.min(500, tdee * .2)); rate = Math.max(.25, (tdee - cal) * 7 / 3500); }
+  else if (goal > lbs + 2) { dir = 'gain'; cal = tdee + 250; rate = .5; }
+  else cal = tdee;
+  cal = Math.round(cal / 50) * 50;
+  const protein = Math.min(220, Math.max(80, Math.round((dir === 'gain' ? lbs : goal) * .8 / 5) * 5));
+  const weeks = dir === 'hold' ? 12 : Math.max(1, Math.ceil(Math.abs(lbs - goal) / rate));
+  return {lbs, goal, dir, cal, protein, rate:round(rate, 2), weeks, maintain:Math.round(tdee / 50) * 50, notes};
+}
+const ikDate = (start, w) => addDays(start, Math.round(w * 7));
+function ikMilestones(tl){
+  if (tl.dir === 'hold') return [];
+  const n = tl.weeks <= 2 ? 1 : tl.weeks <= 6 ? 2 : tl.weeks <= 16 ? 3 : 4, sign = tl.dir === 'lose' ? -1 : 1;
+  return Array.from({length:n}, (_, i) => { const w = Math.round(tl.weeks * (i + 1) / n); return {w, date:ikDate(tl.start, w), lbs:i === n - 1 ? tl.goal : round(tl.lbs + sign * tl.rate * w, 0)}; });
+}
+/* used if the AI can't be reached: a sensible routine from fixed building blocks */
+function ikLocalRoutine(k){
+  const fat = k.focus.some(f => /fat|gut|tone|fitter/i.test(f)), r = k.level === 'exp' ? 8 : 10, n = k.level === 'new' ? 3 : 4;
+  const sets = {
+    gym:[[['Squat',n,r],['Bench Press',n,r],['Lat Pulldown',n,r],['Plank',3,'']], [['Romanian Deadlift',n,r],['Overhead Press',n,r],['Seated Cable Row',n,r],['Hanging Leg Raise',3,10]], [['Leg Press',n,r],['Incline Dumbbell Press',n,r],['Dumbbell Row',n,r],['Cable Crunch',3,15]]],
+    home:[[['Goblet Squat',n,12],['Dumbbell Bench Press',n,r],['Dumbbell Row',n,r],['Plank',3,'']], [['Lunge',n,10],['Dumbbell Shoulder Press',n,r],['Bicep Curl',3,12],['Bicycle Crunch',3,20]], [['Bulgarian Split Squat',3,10],['Push-up',n,''],['Hammer Curl',3,12],['Russian Twist',3,20]]],
+    none:[[['Push-up',n,''],['Glute Bridge',n,15],['Plank',3,''],['Burpee',3,10]], [['Bench Dip',n,12],['Crunch',3,20],['Side Plank',2,''],['Bicycle Crunch',3,20]], [['Burpee',n,10],['Push-up',n,''],['Russian Twist',3,20],['Glute Bridge',n,15]]],
+  }[k.place];
+  const cardio = k.place === 'gym' ? ['Stationary Bike',1,fat ? 15 : 10] : ['Walk',1,fat ? 30 : 20];
+  return {name:'My routine', days:IK_DAYS[k.days].map((lbl, i) => ({lbl, focus:['Full body A','Full body B','Full body C'][i % 3], ex:[...sets[i % sets.length], cardio]}))};
+}
+function ikLocalMeals(tl){
+  const m = Math.round(tl.cal * .28 / 10) * 10, sn = Math.round(tl.cal * .16 / 10) * 10, pp = Math.round(tl.protein * .28), ps = Math.round(tl.protein * .16);
+  const mk = (names, c, p) => names.map(name => ({name, cal:c, p}));
+  return {Breakfast:mk(['Eggs, toast and fruit','Greek yogurt with berries and oats','Protein shake and a banana'], m, pp), Lunch:mk(['Grilled chicken, rice and salad','Tuna sandwich with veggies','Chicken and vegetable soup with bread'], m, pp), Dinner:mk(['Baked fish, potatoes and greens','Chicken stir-fry with a small scoop of rice','Lean meat, roasted vegetables and salad'], m, pp), Snacks:mk(['Protein shake','Cottage cheese and fruit','Handful of nuts and an apple'], sn, ps)};
+}
+function ikClean(r, k, tl){
+  const names = new Map(Object.values(LIB).flat().map(e => [e[0].toLowerCase(), e[0]])); PRESET.forEach(n => names.set(n.toLowerCase(), n));
+  const lbls = IK_DAYS[k.days], days = [];
+  ((r.routine && r.routine.days) || []).slice(0, lbls.length).forEach((d, i) => {
+    const ex = (Array.isArray(d.exercises) ? d.exercises : []).map(e => { const nm = names.get(String((e && e[0]) || '').trim().toLowerCase()); if (!nm) return null; const c = CARDIO.has(nm), s = c ? 1 : Math.min(6, Math.max(1, Math.round(num(e[1])) || 3)), rp = num(e[2]); return [nm, s, rp > 0 ? Math.min(c ? 60 : 30, Math.round(rp)) : c ? 10 : '']; }).filter(Boolean).slice(0, 8);
+    if (ex.length >= 2) days.push({lbl:lbls[i], focus:String(d.focus || '').slice(0, 40), ex});
+  });
+  const routine = days.length === lbls.length ? {name:String((r.routine && r.routine.name) || 'My routine').slice(0, 40), days} : ikLocalRoutine(k);
+  const loc = ikLocalMeals(tl), meals = {};
+  MEALS.forEach(m => { const list = (Array.isArray(r.meals && r.meals[m]) ? r.meals[m] : []).map(x => ({name:String((x && x.name) || '').slice(0, 80), cal:Math.round(num(x && x.cal)), p:Math.round(num(x && x.p))})).filter(x => x.name && x.cal > 0 && x.cal < 1500).slice(0, 4); meals[m] = list.length ? list : loc[m]; });
+  return {routine, meals, summary:String(r.summary || '').slice(0, 400), tips:(Array.isArray(r.tips) ? r.tips : []).slice(0, 4).map(x => String(x).slice(0, 200))};
+}
+async function ikBuild(){
+  const k = S.ik; if (!k || k.busy) return;
+  const tl = {...ikNumbers(k), start:today()}; k.busy = true; k.step = 4; renderModal();
+  const eq = k.place === 'gym' ? null : k.place === 'home' ? new Set(['db','body']) : new Set(['body']);
+  const list = [...new Set(Object.values(LIB).flat().filter(e => !eq || eq.has(e[1]) || /^(Walk|Run)$/.test(e[0])).map(e => e[0]))];
+  const q = x => JSON.stringify(String(x || '').slice(0, 300));
+  let out = null;
+  try {
+    const r = await aiApi.json(`You are the coach inside a fitness app. A new person just answered the intake. Build their training routine and meal plan.
+Person: ${k.sex === 'f' ? 'female' : 'male'}, age ${num(k.age)}, ${num(k.hFt)} ft ${num(k.hIn)} in, ${tl.lbs} lb now, goal ${tl.goal} lb.
+What they want: ${k.focus.join(', ') || 'general fitness'}. In their own words: ${q(k.improve)}
+Training: ${k.days} days a week (${IK_DAYS[k.days].join(', ')}), ${k.place === 'gym' ? 'at a gym with full equipment' : k.place === 'home' ? 'at home with dumbbells only' : 'at home with no equipment'}, experience: ${k.level === 'new' ? 'beginner' : k.level === 'some' ? 'some experience' : 'experienced'}.
+Injuries or things to avoid: ${q(k.limits || 'none')}
+Daily targets already set by the app (do not change): ${tl.cal} calories, ${tl.protein} g protein.
+Foods they do not eat (never include these): ${q(k.avoid || 'none')}
+ROUTINE RULES: exactly ${k.days} days, in the order given. 4 to 6 exercises a day. Use ONLY exercise names from this list, spelled exactly: ${list.join(', ')}. Each exercise is [name, sets, reps]; for cardio use [name, 1, minutes]; for holds like Plank or max-effort moves use reps "". Beginners: simple, safe moves, 3 sets. Match the routine to what they want (fat loss: add a cardio finisher and core work; muscle or strength: big lifts first). Work around their injuries.
+MEAL RULES: 3 ideas each for Breakfast, Lunch, Dinner and Snacks. Simple everyday food, each with calories and grams of protein. One breakfast + one lunch + one dinner + one snack should add up to about ${tl.cal} calories and ${tl.protein} g protein. No extreme dieting.
+Plain words for a regular person. No medical advice.
+Reply with JSON only, exactly: {"summary":"2 short sentences on the plan and why it fits them","routine":{"name":"short name","days":[{"focus":"e.g. Legs and core","exercises":[["Squat",3,10]]}]},"meals":{"Breakfast":[{"name":"...","cal":450,"p":35}],"Lunch":[],"Dinner":[],"Snacks":[]},"tips":["3 short tips, under 20 words each"]}`);
+    if (r && typeof r === 'object') out = ikClean(r, k, tl);
+  } catch(e) { console.error(e); }
+  if (S.ik !== k) return;
+  if (!out) out = {routine:ikLocalRoutine(k), meals:ikLocalMeals(tl), summary:'', tips:[], basic:true};
+  k.plan = {...out, tl}; k.busy = false; if (S.modal === 'intake') renderModal();
+}
+function ikSave(){
+  const k = S.ik; if (!k || !k.plan) return; const {tl, routine, meals, summary, tips} = k.plan, st = settings(), t = today();
+  const goals = [...k.focus, String(k.improve || '').trim()].filter(Boolean).join('. ').slice(0, 500);
+  const plan = {pid:'intake', name:routine.name, by:'Built for you', days:routine.days.map(d => ({lbl:d.lbl, focus:d.focus, ex:d.ex}))};
+  put('settings', {...st, kind:'settings', startWeight:tl.lbs, goalWeight:tl.goal, calTarget:tl.cal, proteinTarget:tl.protein, gymPerWeek:k.days, myGoals:goals || st.myGoals || '', avoidFoods:String(k.avoid || '').trim().slice(0, 200),
+    plans:[...(st.plans || []).filter(p => p.pid !== 'intake'), plan],
+    intake:{sex:k.sex, age:num(k.age), hFt:num(k.hFt), hIn:num(k.hIn), lbs:tl.lbs, focus:k.focus, improve:String(k.improve || '').slice(0, 300), days:k.days, place:k.place, level:k.level, limits:String(k.limits || '').slice(0, 200), start:t, goal:tl.goal, dir:tl.dir, rate:tl.rate, weeks:tl.weeks, maintain:tl.maintain, summary, tips, ts:Date.now()}});
+  put('mealplan', {kind:'mealplan', meals, cal:tl.cal, protein:tl.protein, ts:Date.now()});
+  if (!num((S.docs.get('w_' + t) || {}).lbs)) put('w_' + t, {...(S.docs.get('w_' + t) || {}), kind:'weight', date:t, lbs:round(tl.lbs, 1), src:'manual'});
+  S.ik = null; S.setup = false; toast('Your plan is ready 💪'); closeModal(); openModal('myPlan');
+}
+const ikTl = () => { const i = settings().intake; return i && i.start ? {start:i.start, lbs:num(i.lbs), goal:num(i.goal), dir:i.dir, rate:num(i.rate), weeks:num(i.weeks)} : null; };
+function planParts(tl, routine, meals, cal, protein, o = {}){
+  const end = ikDate(tl.start, tl.weeks), ms = ikMilestones(tl), dOpt = {month:'short', day:'numeric', year:'numeric'};
+  return `<div class="gsec" style="--c:52,199,89"><div class="gst"><b>📅 Timeline</b></div>
+    ${tl.dir === 'hold' ? `<div class="ikbig">Hold around <b>${fmt(tl.goal)} lb</b></div><div class="note">Your goal is close to where you are, so this is about getting fitter and stronger at this weight.</div>`
+      : `<div class="ikbig"><b>${fmt(tl.lbs)} → ${fmt(tl.goal)} lb</b> in about <b>${tl.weeks} week${tl.weeks > 1 ? 's' : ''}</b></div><div class="note">Around ${fmtDate(end, dOpt)} · about ${tl.rate} lb a week, a steady pace you can keep.</div>
+      <div class="wkex" style="margin-top:8px">${ms.map(m => `<div><span>${fmtDate(m.date, {month:'short', day:'numeric'})} · week ${m.w}</span><em>${fmt(m.lbs)} lb</em></div>`).join('')}</div>`}
+    ${o.pace || ''}</div>
+  <div class="gsec" style="--c:255,159,10"><div class="gst"><b>🎯 Every day</b></div><div class="grid2"><div class="ikt"><b>${fmt(cal)}</b><span>calories</span></div><div class="ikt"><b>${fmt(protein)} g</b><span>protein</span></div></div></div>
+  <div class="gsec" style="--c:90,140,255"><div class="gst"><b>🏋️ ${esc(routine.name)}</b><span>${routine.days.length} days a week</span></div>
+    ${routine.days.map(d => `<div class="ikday"><b>${esc(DAYFULL[d.lbl] || d.lbl)}</b>${d.focus ? `<span> · ${esc(d.focus)}</span>` : ''}<div class="wkex">${d.ex.map(e => `<div><span>${esc(e[0])}</span><em>${esc(gt(e))}</em></div>`).join('')}</div></div>`).join('')}
+    <div class="note">Other days are rest days. A walk is always a good idea.</div></div>
+  <div class="gsec" style="--c:255,99,146"><div class="gst"><b>🍽️ Meal plan</b><span>pick one from each</span></div>
+    ${MEALS.map(m => (meals[m] || []).length ? `<div class="ikday"><b>${m}</b><div class="ikml">${meals[m].map((x, i) => o.log ? `<button class="ikmeal" data-a="mpLog" data-m="${m}" data-i="${i}"><span>${esc(x.name)}</span><em>${fmt(x.cal)} cal · ${x.p} g ＋</em></button>` : `<div class="ikmeal"><span>${esc(x.name)}</span><em>${fmt(x.cal)} cal · ${x.p} g</em></div>`).join('')}</div></div>` : '').join('')}
+    ${o.log ? '<div class="note">Tap a meal to log it for today.</div>' : ''}</div>`;
+}
+const ikModalFn = () => {
+  const k = S.ik; if (!k) return '';
+  const chips = (key, opts, multi) => `<div class="chips">${opts.map(o => { const [v, l] = Array.isArray(o) ? o : [o, o], on = multi ? k[key].includes(v) : String(k[key]) === String(v); return `<button class="chip ${on ? 'on' : ''}" data-a="ikPick" data-k="${key}" data-v="${esc(v)}" ${multi ? 'data-multi="1"' : ''}>${esc(l)}</button>`; }).join('')}</div>`;
+  const inp = (key, l, ph, mode) => `<div><label class="f">${l}</label><input type="number" inputmode="${mode || 'numeric'}" data-ik="${key}" placeholder="${ph}" value="${esc(k[key])}"></div>`;
+  const btn = k.step === 4 ? (k.busy ? '' : `<button class="btn2" data-a="ikBack">Back</button>`) : k.step > 0 ? `<button class="btn2" data-a="ikBack">Back</button>` : settings().intake || num(settings().goalWeight) ? `<button class="btn2" data-a="closeModal">Close</button>` : `<button class="btn2" data-a="ikSkip">Skip</button>`;
+  const head = (t, sub) => `<div class="sh"><div><div class="wsub">${k.step < 4 ? `Step ${k.step + 1} of 4` : 'Your plan'}</div><b>${t}</b></div>${btn}</div>${k.step < 4 ? `<div class="wbar"><i style="width:${(k.step + 1) * 25}%"></i></div>` : ''}${sub ? `<div class="note" style="font-size:15px;margin:10px 0 4px">${sub}</div>` : ''}`;
+  const next = l => `<button class="btn full" style="margin-top:18px" data-a="ikNext">${l || 'Next'}</button>`;
+  if (k.step === 0) return head('About you', 'A few quick questions and the app builds your workout routine, meal plan and timeline.') +
+    `<label class="f sec">I am</label>${chips('sex', [['m','Male'],['f','Female']])}
+    <div class="grid2 sec">${inp('age', 'Age', 'e.g. 35')}<div><label class="f">Height</label><div class="row"><input type="number" inputmode="numeric" data-ik="hFt" placeholder="ft" value="${esc(k.hFt)}"><input type="number" inputmode="numeric" data-ik="hIn" placeholder="in" value="${esc(k.hIn)}"></div></div>
+    ${inp('lbs', 'Weight now (lb)', 'e.g. 200', 'decimal')}${inp('goal', 'Goal weight (lb)', 'e.g. 180', 'decimal')}</div>` + next();
+  if (k.step === 1) return head('What do you want?', 'Pick everything that fits.') +
+    `<div class="sec">${chips('focus', IK_FOCUS, true)}</div>
+    <label class="f sec">Anything else you want to improve?</label><textarea data-ik="improve" rows="3" placeholder="e.g. Fit into my old jeans, stop getting winded on stairs, bigger arms">${esc(k.improve)}</textarea>` + next();
+  if (k.step === 2) return head('Your training') +
+    `<label class="f sec">Days a week you can train</label>${chips('days', [2,3,4,5,6])}
+    <label class="f sec">Where</label>${chips('place', IK_PLACE)}
+    <label class="f sec">Experience</label>${chips('level', IK_LEVEL)}
+    <label class="f sec">Any injuries or moves to avoid? (optional)</label><input data-ik="limits" placeholder="e.g. bad left knee, sore lower back" value="${esc(k.limits)}">` + next();
+  if (k.step === 3) return head('Your food') +
+    `<label class="f sec">Foods you don’t eat (optional)</label><textarea data-ik="avoid" rows="2" placeholder="e.g. pork, shellfish, dairy">${esc(k.avoid)}</textarea>
+    <div class="chips" style="margin-top:8px">${['Pork','Beef','Fish','Dairy','Eggs','Nuts','Gluten','All meat'].map(x => `<button class="chip" data-a="ikAvoid" data-v="${x}">＋ ${x}</button>`).join('')}</div>
+    <div class="note">The app sets your calories and protein for you. You’ll see them next.</div>` + next('✨ Build my plan');
+  if (k.busy || !k.plan) return head('Building your plan') + `<div class="empty" style="padding:40px 0"><span class="spin"></span><div style="margin-top:14px">Putting together your routine, meals and timeline…</div></div>`;
+  const p = k.plan;
+  return head('Here’s your plan') + (p.summary ? `<div class="mygoal" style="margin-top:10px">${esc(p.summary)}</div>` : '') + p.tl.notes.map(n => `<div class="note" style="color:var(--warn)">${esc(n)}</div>`).join('') +
+    (p.basic ? `<div class="note">The AI couldn’t be reached, so this is a solid starter plan. You can rebuild it later from Settings.</div>` : '') +
+    planParts(p.tl, p.routine, p.meals, p.tl.cal, p.tl.protein) +
+    (p.tips.length ? `<div class="sec">${p.tips.map(x => `<div class="insi">💡 ${esc(x)}</div>`).join('')}</div>` : '') +
+    `<button class="btn full" style="margin-top:18px" data-a="ikSave">Start my plan</button><div class="note">A guide, not medical advice. You can change anything later.</div>`;
+};
+function myPlanPace(tl){
+  if (!tl || tl.dir === 'hold') return '';
+  const cur = all('weight').filter(w => num(w.lbs) > 0 && w.date >= tl.start).sort(byDate).pop(); if (!cur) return '';
+  const wk = Math.max(0, (parseYmd(cur.date) - parseYmd(tl.start)) / 6048e5), sign = tl.dir === 'lose' ? -1 : 1;
+  const exp = sign < 0 ? Math.max(tl.goal, tl.lbs - tl.rate * wk) : Math.min(tl.goal, tl.lbs + tl.rate * wk), diff = round((num(cur.lbs) - exp) * -sign, 1);
+  const done = sign < 0 ? num(cur.lbs) <= tl.goal : num(cur.lbs) >= tl.goal;
+  return `<div class="wfin" style="margin-top:10px">${done ? '🏆 <b>Goal reached!</b>' : diff <= 1 ? `✅ <b>On pace</b> · ${fmt(cur.lbs)} lb now` : `⏳ <b>${diff} lb behind pace</b> · ${fmt(cur.lbs)} lb now`}</div>`;
+}
+const myPlanFn = () => {
+  const st = settings(), tl = ikTl(), mp = S.docs.get('mealplan'), plan = (st.plans || []).find(p => p.pid === 'intake');
+  if (!tl || !plan) return `<div class="sh"><b>My plan</b><button class="btn2" data-a="closeModal">Close</button></div><button class="btn full" data-a="intake">✨ Build my plan</button>`;
+  return `<div class="sh"><b>My plan</b><button class="btn" data-a="closeModal">Done</button></div>
+    ${st.intake.summary ? `<div class="mygoal">${esc(st.intake.summary)}</div>` : ''}
+    ${planParts(tl, plan, (mp && mp.meals) || {}, st.calTarget, st.proteinTarget, {log:true, pace:myPlanPace(tl)})}
+    ${(st.intake.tips || []).length ? `<div class="sec">${st.intake.tips.map(x => `<div class="insi">💡 ${esc(x)}</div>`).join('')}</div>` : ''}
+    <button class="btn2 full sec" data-a="intake">Redo my answers and rebuild</button>`;
+};
+function myPlanCard(){
+  const tl = ikTl(); if (!tl) return '';
+  const end = ikDate(tl.start, tl.weeks), left = Math.max(0, Math.ceil((parseYmd(end) - parseYmd(today())) / 6048e5));
+  return `<div class="card tap" data-a="myPlan"><div class="ch"><h3>📋 My plan</h3><span class="mu">Open ›</span></div>
+    <div style="font-size:15px">${tl.dir === 'hold' ? `Hold around <b>${fmt(tl.goal)} lb</b> and get fitter` : `<b>${fmt(tl.lbs)} → ${fmt(tl.goal)} lb</b> by ${fmtDate(end, {month:'short', day:'numeric'})} · ${left} week${left === 1 ? '' : 's'} to go`}</div>${myPlanPace(tl)}</div>`;
+}
+function mealPlanCard(d){
+  const mp = S.docs.get('mealplan'); if (!mp || !mp.meals || d !== today()) return '';
+  const meal = nextMeal(d, all('food').filter(f => f.date === d)), list = mp.meals[meal] || []; if (!list.length) return '';
+  return `<div class="card"><div class="ch"><h3>🍽️ From my meal plan</h3><button class="btn2" style="padding:6px 11px" data-a="myPlan">All</button></div>
+    <div class="ikml">${list.map((x, i) => `<button class="ikmeal" data-a="mpLog" data-m="${meal}" data-i="${i}"><span>${esc(x.name)}</span><em>${fmt(x.cal)} cal · ${x.p} g ＋</em></button>`).join('')}</div><div class="note">${esc(meal)} ideas. Tap one to log it.</div></div>`;
+}
 function insightCard(){
   const r = S.docs.get('insight');
   const sec = (title, items, color) => items && items.length ? `<div class="sec"><label class="f" style="color:${color}">${title}</label>${items.map(x => `<div class="insi">${esc(x)}</div>`).join('')}</div>` : '';
@@ -1427,6 +1598,7 @@ Reply with JSON only: {"name": "short meal name, max 40 characters", "cal": inte
 
 /* ---------- modals ---------- */
 const MODALS = {};
+MODALS.intake = () => ikModalFn(); MODALS.myPlan = () => myPlanFn();
 /* ---------- CPAP screenshot (DreamMapper etc.) → sleep log ---------- */
 async function cpapShot(file){
   if (S.cpapBusy) return;
@@ -2197,7 +2369,7 @@ function renderModal(){
   if (S.modal !== 'bpCam') camStop();
   if (!S.modal) { m.classList.remove('open'); m.innerHTML = ''; document.body.classList.remove('lock'); return; }
   const prev = m.querySelector('.sheet'), top = prev ? prev.scrollTop : 0;
-  m.innerHTML = `<div class="back" data-a="closeModal"></div><div class="sheet">${MODALS[S.modal]()}</div>`;
+  m.innerHTML = `<div class="back" data-a="${S.modal === 'intake' ? 'noop' : 'closeModal'}"></div><div class="sheet">${MODALS[S.modal]()}</div>`;
   m.classList.add('open'); document.body.classList.add('lock');
   m.querySelector('.sheet').scrollTop = top;
   if (S.modal === 'bpCam') camAttach();
@@ -2384,6 +2556,7 @@ MODALS.settings = () => {
   const fld = (k, l, step) => `<div><label class="f">${l}</label><input type="number" inputmode="decimal" step="${step||1}" data-st="${k}" value="${esc(st[k])}"></div>`;
   return `<div class="sh"><b>Settings</b><button class="btn2" data-a="closeModal">Close</button></div>
     <button class="btn full" data-a="editGoals">🎯 Edit my goals</button>
+    <button class="btn2 full sec" data-a="${st.intake ? 'myPlan' : 'intake'}">${st.intake ? '📋 My plan' : '✨ Build my plan (routine, meals, timeline)'}</button>
     <button class="btn2 full sec" data-a="hype">🔥 Hype and music</button>
     <div class="sec card" style="margin-top:16px"><h3>Back up your data</h3><div class="note">Copies everything as text you can paste into a note or email to yourself.</div>
       <button class="btn2 full sec" data-a="copyExport">Copy backup</button>
@@ -2836,6 +3009,23 @@ const A = {
   mealRetry: () => { const j = S.mealJob; if (j) photoMeal(j.meal, j.blob); },
   mealManual: () => { const j = S.mealJob; S.mealJob = null; openFood(j ? j.meal : guessMeal()); },
   insights: () => runInsights(),
+  noop: () => {},
+  intake: () => openIntake(),
+  myPlan: () => openModal('myPlan'),
+  ikSkip: () => { put('settings', {...settings(), kind:'settings', intakeSkip:true}); S.ik = null; closeModal(); toast('You can build your plan anytime from Settings.'); },
+  ikBack: () => { const k = S.ik; if (!k) return; if (k.step === 4) { k.plan = null; k.busy = false; k.step = 3; } else k.step = Math.max(0, k.step - 1); renderModal(); },
+  ikPick: a => { const k = S.ik, key = a.dataset.k, v = key === 'days' ? +a.dataset.v : a.dataset.v; if (a.dataset.multi) { const i = k[key].indexOf(v); if (i >= 0) k[key].splice(i, 1); else k[key].push(v); } else k[key] = v; renderModal(); },
+  ikAvoid: a => { const k = S.ik, cur = String(k.avoid || '').trim(), x = a.dataset.v.toLowerCase(); if (cur.toLowerCase().includes(x)) return; k.avoid = cur ? cur.replace(/[.,;\s]+$/, '') + ', ' + x : x; renderModal(); },
+  ikNext: () => { const k = S.ik; if (!k) return;
+    if (k.step === 0) { if (!k.sex) return toast('Pick male or female.'); const age = num(k.age), ft = num(k.hFt), inch = num(k.hIn), lbs = num(k.lbs), g = num(k.goal);
+      if (!(age >= 13 && age <= 95)) return toast('Enter your age.'); if (!(ft >= 3 && ft <= 8) || inch < 0 || inch >= 12) return toast('Enter your height in feet and inches.');
+      if (!(lbs >= 60 && lbs <= 700)) return toast('Enter your weight now.'); if (!(g >= 60 && g <= 700)) return toast('Enter your goal weight.'); }
+    if (k.step === 1 && !k.focus.length && !String(k.improve).trim()) return toast('Pick at least one thing you want.');
+    if (k.step === 3) return ikBuild();
+    k.step++; renderModal(); },
+  ikSave: () => ikSave(),
+  mpLog: a => { const mp = S.docs.get('mealplan'), x = mp && mp.meals && (mp.meals[a.dataset.m] || [])[+a.dataset.i]; if (!x) return;
+    put('f_' + uid36(), {kind:'food', date:today(), meal:a.dataset.m, name:x.name, cal:num(x.cal), p:num(x.p), c:0, f:0, ts:Date.now()}); toast(`Added to ${a.dataset.m} · ${fmt(x.cal)} cal`); render(); if (S.modal) renderModal(); },
   dayReview: () => runDayReview(S.date),
   otherEx: () => { S.showOther = true; $('#exPick').innerHTML = exPickHtml(); const i = $('#exIn'); if (i) i.focus(); },
   pickEx: a => {
@@ -2962,6 +3152,7 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.bps) { t.parentNode.style.setProperty('--x', t.value + '%'); return; }
+  if (t.dataset.ik && S.ik) { S.ik[t.dataset.ik] = t.value; return; }
   if (t.dataset.wo && S.wo) { S.wo[t.dataset.wo] = t.value; if (t.dataset.wo === 'desc') return; saveWo(); if (t.dataset.wo === 'start' || t.dataset.wo === 'end') { const d = $('#woDur'); if (d) d.textContent = durTxt(woMins(S.wo)); } }
   else if (t.dataset.q && S.wo) { const [i, k] = t.dataset.q.split(','); setQuick(+i, k, t.value); saveWo(); }
   else if (t.dataset.cq && S.wo) { const ex = S.wo.exercises[+t.dataset.cq]; if (ex) { exSetVal(ex, t.value === '' ? '' : num(t.value)); saveWo(); } }
