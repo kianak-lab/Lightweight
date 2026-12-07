@@ -1982,14 +1982,38 @@ function musicOnce(){
 /* ---------- gym pass (QR is kept on this phone only) ---------- */
 const GYMKEY = 'lw_gym_code';
 function gymCode(){ try { return localStorage.getItem(GYMKEY) || ''; } catch(e) { return ''; } }
+/* the member's real pass, cut out of a screenshot of their gym app; kept on this phone only */
+const GYMIMG = 'lw_gym_img';
+function gymShot(){ try { const j = JSON.parse(localStorage.getItem(GYMIMG) || 'null'); return j && j.src ? j : null; } catch(e) { return null; } }
+const gymPassHtml = (code, big) => { const g = gymShot(); return g ? `<img src="${g.src}" alt="Gym pass QR code" style="display:block;image-rendering:pixelated;background:#fff;${big ? `width:min(${round(g.frac * 100, 1)}vw,100%);margin:0 auto` : 'width:100%'}">` : gymQR(code); };
+const loadScript = src => new Promise((ok, no) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = () => no(new Error('load')); document.head.appendChild(el); });
+async function gymFromShot(file){
+  if (!file) return; toast('Finding your QR code…');
+  try {
+    const url = URL.createObjectURL(file), img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
+    if (!window.jsQR) await loadScript('https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js');
+    const W = img.naturalWidth, H = img.naturalHeight, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const cx = cv.getContext('2d', {willReadFrequently:true}); cx.drawImage(img, 0, 0); URL.revokeObjectURL(url);
+    /* look at the whole picture first, then at overlapping bands, since a small code in a tall screenshot can be missed */
+    let hit = null, oy = 0; const bands = [[0, H]]; for (let y = 0; y < H; y += Math.round(W / 2)) bands.push([y, Math.min(H - y, Math.round(W * 1.1))]);
+    for (const [y, h] of bands) { if (h < 50) continue; const r = window.jsQR(cx.getImageData(0, y, W, h).data, W, h); if (r && r.data) { hit = r; oy = y; break; } }
+    if (!hit) return toast('Couldn’t find a QR code in that picture. Use a screenshot of your pass from the gym app.', 5000);
+    const L = hit.location, xs = [L.topLeftCorner, L.topRightCorner, L.bottomLeftCorner, L.bottomRightCorner].map(p => p.x), ys = [L.topLeftCorner, L.topRightCorner, L.bottomLeftCorner, L.bottomRightCorner].map(p => p.y + oy);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), m = Math.round((x1 - x0) * .14);
+    const sx = Math.max(0, Math.round(x0 - m)), sy = Math.max(0, Math.round(y0 - m)), sw = Math.min(W - sx, Math.round(x1 - x0 + 2 * m)), sh = Math.min(H - sy, Math.round(y1 - y0 + 2 * m));
+    const out = document.createElement('canvas'); out.width = sw; out.height = sh; const ox = out.getContext('2d'); ox.fillStyle = '#fff'; ox.fillRect(0, 0, sw, sh); ox.drawImage(cv, sx, sy, sw, sh, 0, 0, sw, sh);
+    localStorage.setItem(GYMIMG, JSON.stringify({src:out.toDataURL('image/png'), frac:sw / W})); localStorage.setItem(GYMKEY, String(hit.data).slice(0, 80));
+    S.gymEdit = false; toast('Gym pass saved ✓'); render(); if (S.modal === 'gym') renderModal(); else openModal('gym');
+  } catch(e) { console.error(e); toast('Couldn’t read that picture. Try again.'); }
+}
 function gymTime(ts){ return new Date(num(ts)).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}); }
-function gymQR(code){ try { const q = qrcode(0, 'M'); q.addData(code); q.make(); const n = q.getModuleCount(); let p = '';
+function gymQR(code){ try { const q = qrcode(0, 'L'); q.addData(code); q.make(); const n = q.getModuleCount(); let p = '';
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) p += `M${c + 2} ${r + 2}h1v1h-1z`;
     return `<svg viewBox="0 0 ${n + 4} ${n + 4}" shape-rendering="crispEdges" role="img" aria-label="Gym pass QR code"><rect width="100%" height="100%" fill="#fff"/><path d="${p}" fill="#000"/></svg>`; } catch(e) { console.error(e); return ''; } }
 function gymTile(d){ const code = gymCode(), at = num((S.docs.get('d_' + d) || {}).gymIn);
   if (!code) return `<button class="gymb new" data-a="gym" aria-label="Add your gym pass">＋<span>Gym pass</span></button>`;
   const out = num((S.docs.get('d_' + d) || {}).gymOut);
-  return `<div class="gymcol"><button class="gymb ${at ? 'in' : ''}" data-a="gym" aria-label="Show gym pass">${gymQR(code)}<span>${at ? '✓ ' + gymTime(at) : 'Gym check-in'}</span></button>${at ? `<button class="gymout ${out ? 'done' : ''}" data-a="${out ? 'gymEdit' : 'gymOut'}">${out ? 'Out ' + gymTime(out) : '🚪 Leaving'}</button>` : ''}</div>`; }
+  return `<div class="gymcol"><button class="gymb ${at ? 'in' : ''}" data-a="gym" aria-label="Show gym pass">${gymPassHtml(code)}<span>${at ? '✓ ' + gymTime(at) : 'Gym check-in'}</span></button>${at ? `<button class="gymout ${out ? 'done' : ''}" data-a="${out ? 'gymTimes' : 'gymOut'}">${out ? 'Out ' + gymTime(out) : '🚪 Leaving'}</button>` : ''}</div>`; }
 function gymHM(ts){ const t = new Date(num(ts)); return String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0'); }
 /* gym in/out times fill the workout's Started / Finished so they never need typing */
 function gymSyncWo(){ const t = today(), day = S.docs.get('d_' + t) || {}, w = dayWorkout(t); if (!w || !num(day.gymIn)) return;
@@ -1998,16 +2022,17 @@ function gymSyncWo(){ const t = today(), day = S.docs.get('d_' + t) || {}, w = d
 function gymStamp(force){ const t = today(), x = dayDoc(t); if (num(x.gymIn) && !force) return; x.gymIn = Date.now(); if (num(x.gymOut) && x.gymOut < x.gymIn) x.gymOut = 0; put('d_' + t, x); gymSyncWo(); }
 MODALS.gym = () => { const code = gymCode(), at = num((S.docs.get('d_' + today()) || {}).gymIn);
   if (!code || S.gymEdit) return `<div class="sh"><b>Gym pass</b><button class="btn2" data-a="closeModal">Close</button></div>
-    <label class="f">Code under the QR in your gym app</label><input id="gymIn" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="e.g. @1ABC23DEF45GH" value="${esc(code)}">
+    <button class="btn full" data-a="gymPick">📷 Use a screenshot of my pass</button><div class="note">Best way. Screenshot your pass in the gym app, then pick it here. The app keeps the exact QR code, same size.</div>
+    <label class="f sec">Or type the code under the QR</label><input id="gymIn" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="e.g. @1ABC23DEF45GH" value="${esc(code)}">
     <button class="btn full sec" data-a="gymSave">Save</button><div class="note">Type it exactly, including the @. It stays on this phone only.</div>
     ${code ? `<button class="lnk" style="margin-top:8px" data-a="gymClear">Remove my gym pass</button>` : ''}`;
   return `<div class="sh"><b>Gym pass</b><button class="btn" data-a="closeModal">Done</button></div>
-    <div class="gymqr">${gymQR(code)}</div><div class="gymcode">${esc(code)}</div>
+    <div class="gymqr" ${gymShot() ? 'style="width:auto;max-width:none;padding:0;background:#fff"' : ''}>${gymPassHtml(code, true)}</div><div class="gymcode">${esc(code)}</div>
     ${at ? (() => { const out = num((S.docs.get('d_' + today()) || {}).gymOut); return `<div class="gymin">✓ Checked in at ${gymTime(at)}${out ? ` · out at ${gymTime(out)}` : ''}</div>
     <label class="f sec">Wrong time? Fix it here</label>
     <div class="times"><div><label class="f">In</label><input type="time" data-gt="in" value="${gymHM(at)}"></div><div><label class="f">Out</label><input type="time" data-gt="out" value="${out ? gymHM(out) : ''}"></div></div>
     <div class="note">It still stamps itself when you open your pass and tap Leaving. Change it here only if it got it wrong.</div>`; })() : ''}
-    <button class="lnk" style="margin-top:10px" data-a="gymEdit">Change code</button>`; };
+    <button class="lnk" style="margin-top:10px" data-a="gymEdit">Change my pass</button>`; };
 MODALS.quick = () => {
   const k = S.quick, body = k === 'moveCard' ? (moveCard(S.date) || '<div class="empty">Set a steps or bike goal in My goals first.</div>') : k === 'recCard' ? recoveryCard(S.date) : goalsCard();
   return `<div class="sh"><b>${k === 'moveCard' ? 'Steps and bike' : k === 'recCard' ? 'Recovery' : 'My goals'}</b><button class="btn" data-a="closeModal">Done</button></div><div class="qmod">${body}</div>`;
@@ -2974,10 +2999,11 @@ const A = {
     if (!same && (S.docs.has('settings') || lines.length || id)) put('settings', {...(S.docs.get('settings') || {}), kind:'settings', hypeLines: JSON.stringify(lines) === JSON.stringify(HYPE_LINES) ? [] : lines, spotify:id});
     S.hd = null; closeModal(); },
   gym: () => { S.gymEdit = false; if (gymCode()) gymStamp(false); openModal('gym'); },
-  gymSave: () => { const v = ($('#gymIn').value || '').trim().replace(/\s+/g, '').slice(0, 80); if (!v) return toast('Enter the code.'); try { localStorage.setItem(GYMKEY, v); } catch(e) { return toast('Could not save on this phone.'); } S.gymEdit = false; toast('Gym pass saved'); renderModal(); render(); },
+  gymSave: () => { const v = ($('#gymIn').value || '').trim().replace(/\s+/g, '').slice(0, 80); if (!v) return toast('Enter the code.'); try { localStorage.setItem(GYMKEY, v); localStorage.removeItem(GYMIMG); } catch(e) { return toast('Could not save on this phone.'); } S.gymEdit = false; toast('Gym pass saved'); renderModal(); render(); },
   gymEdit: () => { S.gymEdit = true; renderModal(); },
-  gymClear: () => { try { localStorage.removeItem(GYMKEY); } catch(e) {} S.gymEdit = false; closeModal(); toast('Gym pass removed'); },
-  gymEdit: () => { S.gymEdit = false; openModal('gym'); },
+  gymPick: () => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = () => gymFromShot(i.files[0]); i.click(); },
+  gymClear: () => { try { localStorage.removeItem(GYMKEY); localStorage.removeItem(GYMIMG); } catch(e) {} S.gymEdit = false; closeModal(); toast('Gym pass removed'); },
+  gymTimes: () => { S.gymEdit = false; openModal('gym'); },
   gymNow: () => { gymStamp(true); renderModal(); toast('Check-in time updated'); },
   lsGo: a => { const v = a.dataset.v; if (v === 'gym') return A.gym(); if (v === 'autoSteps') return openModal('autoSteps'); if (v === 'moveCard' || v === 'recCard' || v === 'goalsCard') { S.quick = v; return openModal('quick'); } if (v === 'bpCard') { S.tab = 'body'; render(); const el = document.getElementById(v); if (el) el.scrollIntoView({block:'start'}); return; }
     if (v.endsWith('Card')) { const el = document.getElementById(v); if (el) el.scrollIntoView({behavior:'smooth', block:'start'}); return; } S.tab = v; render(); window.scrollTo(0,0); },
