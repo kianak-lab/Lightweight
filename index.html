@@ -679,7 +679,7 @@ const aiApi = {
     let data = null; try { data = await res.json(); } catch(_) {}
     if (!res.ok) { const e = new Error((data && data.error) || ('AI error ' + res.status)); e.code = res.status === 429 ? 'rate_limited' : 'ai_error'; console.error(e); throw e; }
     const t = String((data && data.text) || '').replace(/```(?:json)?/g, ''), a = t.indexOf('{'), b = t.lastIndexOf('}');
-    if (a < 0 || b <= a) { console.error('AI reply', t); throw new Error(data && data.stop === 'max_tokens' ? 'AI reply was too long' : t.trim() ? 'AI reply wasn’t readable' : 'AI sent back nothing'); }
+    if (a < 0 || b <= a) { console.error('AI reply', t); if (!opts.retried) return aiApi.json(prompt + '\n\nIMPORTANT: your whole reply must be the JSON object only. Start with { and end with }. No other words.', {...opts, retried:true}); const e = new Error(`AI said: “${t.trim().slice(0, 140) || 'nothing'}”${data && data.stop ? ' [' + data.stop + ']' : ''}`); e.code = 'ai_text'; throw e; }
     try { return JSON.parse(t.slice(a, b + 1)); } catch(_) { console.error('AI reply', t); throw new Error('AI reply was cut off'); }
   },
   async limits(){ return {images:true}; }
@@ -737,7 +737,7 @@ function showLoginErr(t){ let el = $('.lg-err'); if (!el) { el = document.create
 /* ---------- ui plumbing ---------- */
 function banner(t){ const b = $('#banner'); b.textContent = t; b.style.display = t ? 'block' : 'none'; }
 let toastT;
-function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 2400); }
+function toast(t, ms){ const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms || 2400); }
 let rq = false;
 function scheduleRender(){ if (rq) return; rq = true; requestAnimationFrame(() => { rq = false; render(); }); }
 function typingInMain(){ const ae = document.activeElement; return ae && $('#main').contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName); }
@@ -1534,7 +1534,7 @@ Reply with JSON only, nothing else: {"Breakfast":{},"Lunch":{},"Dinner":{},"Snac
     const days = {Sun:sun}; WP_PREPS[0].days.forEach(d => days[d] = A); WP_PREPS[1].days.forEach(d => days[d] = B);
     put('weekplan', {kind:'weekplan', days, cal:st.calTarget, protein:st.proteinTarget, preps:[{...WP_PREPS[0], cook:arr(rA.cook, 8, 160), shop:arr(rA.shop, 16, 80)}, {...WP_PREPS[1], cook:arr(rB.cook, 8, 160), shop:arr(rB.shop, 16, 80)}], tips:arr(rS && rS.tips, 3, 200), ts:Date.now()});
     toast('Your meal prep plan is ready 🍽️');
-  } catch(e) { toast('Couldn’t build the meal plan right now (' + String((e && e.message) || 'error').slice(0, 60) + '). Try again.'); }
+  } catch(e) { toast('Couldn’t build the meal plan. ' + String((e && e.message) || 'error').slice(0, 220), 9000); }
   S.wpBusy = false; render(); if (S.modal) renderModal();
 }
 const wpSpan = pr => `${DAYFULL[pr.days[0]]} to ${DAYFULL[pr.days[pr.days.length - 1]]}`;
