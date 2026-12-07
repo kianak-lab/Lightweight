@@ -942,6 +942,7 @@ VIEWS.today = () => {
     <button class="btn2 full shakeb" data-a="shake">🥤 Protein shake · 35 g protein</button>
     <div class="wsec">Done ${d === today() ? 'today' : 'this day'}</div>
     ${rows.length ? rows.map(r => { const arm = r.del && S.dnArm === r.del; return `<div class="dn tap ${arm ? 'arm' : ''}" data-a="lsGo" data-v="${r.tab}">${r.del ? `<button class="dnx" data-a="dnDel" data-k="${esc(r.del)}" aria-label="Remove ${esc(r.a)}">${arm ? '✕' : '✓'}</button>` : '<i>✓</i>'}<div><b>${esc(r.a)}</b>${arm ? '<em class="armt">Tap ✕ again to remove it</em>' : r.b ? `<em>${esc(r.b)}</em>` : ''}</div><span>${esc(r.v)}</span></div>`; }).join('') + `<div class="note">Logged something by mistake? Tap its green tick to remove it.</div>` : `<div class="empty">Nothing logged yet. Start with the buttons below.</div>`}
+    ${rows.length ? `<button class="btn2 full" style="margin-top:12px" data-a="scoreCard">📤 Share my scorecard</button>` : ''}
     ${todo.length ? `<div class="wsec">Still to do</div><div class="chips">${todo.map(t => `<button class="chip" data-a="lsGo" data-v="${t.tab}">${t.ic} ${esc(t.l)}</button>`).join('')}</div>` : ''}
     ${!woReal(dayWorkout(d)) && !(S.docs.get('d_' + d) || {}).off && !isSick(d) ? `<button class="btn2 full" style="margin-top:14px" data-a="offDay">😴 Mark ${d === today() ? 'today' : 'this day'} as a rest day</button>` : ''}</div>`;
   { const nw = new Date(), mn = nw.getHours()*60 + nw.getMinutes(); if (d === today() && (mn >= 18*60+30 || mn < 4*60)) h = sleepClockCard() + h; }
@@ -1590,6 +1591,95 @@ function mealPlanCard(d){
   return `<div class="card"><div class="ch"><h3>🍽️ From my meal plan</h3><button class="btn2" style="padding:6px 11px" data-a="myPlan">All</button></div>
     <div class="ikml">${list.map((x, i) => `<button class="ikmeal" data-a="mpLog" data-m="${meal}" data-i="${i}"><span>${esc(x.name)}</span><em>${fmt(x.cal)} cal · ${x.p} g ＋</em></button>`).join('')}</div><div class="note">${esc(meal)} ideas. Tap one to log it.</div></div>`;
 }
+/* ---------- shareable scorecard picture: photo on top, then workout, recovery and breakfast ---------- */
+function scData(d){
+  const me = (S.crew && S.crew.get(S.uid)) || {}, w = dayWorkout(d), day = S.docs.get('d_' + d) || {}, noon = parseYmd(d); noon.setHours(12, 0, 0, 0);
+  const morning = d === today() && new Date().getHours() < 13;
+  const groups = [];
+  if (w) woGroups(w).forEach(g => { const items = g.items.map(x => x.ex).filter(e => exCounts(e) && (e.ticked || (e.sets || []).some(s => num(s.r) > 0 || num(s.w) > 0))).map(e => {
+    const u = exUnit(e), sets = (e.sets || []).filter(s => num(s.r) > 0 || num(s.w) > 0), same = sets.length > 0 && sets.every(s => num(s.w) === num(sets[0].w) && num(s.r) === num(sets[0].r)), s0 = sets[0] || {};
+    let big = '', small = '';
+    if (!sets.length) big = '✓';
+    else if (u === 'min') big = `${sets.reduce((t, s) => t + num(s.r), 0)} min`;
+    else if (u === 'sec') { big = same ? `${num(s0.r)} sec` : sets.map(s => num(s.r)).join(', ') + ' sec'; small = sets.length > 1 && same ? `${sets.length} rounds` : ''; }
+    else if (same) { big = num(s0.w) > 0 ? `${fmt(round(num(s0.w), 1))} lb` : `${sets.length > 1 ? sets.length + ' × ' : ''}${num(s0.r)} reps`; small = num(s0.w) > 0 ? (num(s0.r) > 0 ? `${sets.length} × ${num(s0.r)} reps` : `${sets.length} set${sets.length > 1 ? 's' : ''}`) : ''; }
+    else { const top = Math.max(...sets.map(s => num(s.w))); big = top > 0 ? `${fmt(round(top, 1))} lb` : `${sets.reduce((t, s) => t + num(s.r), 0)} reps`; small = top > 0 ? sets.map(s => `${round(num(s.w), 1)}×${num(s.r)}`).join('  ') : `${sets.length} sets`; }
+    return {name:e.name, big, small}; });
+    if (items.length) groups.push({label:grpLbl(g.k), items}); });
+  const st = w ? woStats({exercises:(w.exercises || []).filter(exCounts)}) : {sets:0, vol:0}, mins = w ? woMins(w) : null;
+  const gym = num(day.gymIn) ? `${gymTime(day.gymIn)}${num(day.gymOut) ? ' – ' + gymTime(day.gymOut) : ''}` : '';
+  const rec = recOf(d).map(r => { const R = REC.find(x => x[0] === r.t) || REC[0]; return {name:`${R[1]}  ${R[2]}`, big:`${num(r.m)} min`, small:''}; });
+  const foods = all('food').filter(f => f.date === d).sort((a, b) => (a.ts || 0) - (b.ts || 0)).filter(f => !morning || f.meal === 'Breakfast' || num(f.ts) < noon.getTime());
+  const fuel = foods.map(f => ({name:String(f.name || f.meal), tag:f.meal || '', big:`${fmt(Math.round(num(f.cal)))} cal`, small:`${Math.round(num(f.p))} g protein`}));
+  const ft = sumFood(foods);
+  return {name:me.name || S.myName || '', avatar:me.avatar ? blobUrl(me.avatar) : '', title:morning ? 'Morning scorecard' : 'Scorecard', date:parseYmd(d).toLocaleDateString('en-US', {weekday:'long', month:'long', day:'numeric'}),
+    groups, rec, fuel, gym, mealsLabel:morning ? 'Morning fuel' : 'Food',
+    tiles:[mins ? [durTxt(mins), 'training'] : null, st.vol ? [fmt(Math.round(st.vol)) + ' lb', 'lifted'] : null, st.sets ? [String(st.sets), 'sets'] : null, foods.length ? [Math.round(ft.p) + ' g', 'protein'] : null].filter(Boolean)};
+}
+async function scMake(d){
+  const D = scData(d);
+  if (!D.groups.length && !D.rec.length && !D.fuel.length) return toast('Log a workout, sauna or meal first, then share.');
+  toast('Making your scorecard…');
+  const W = 1080, P = 64, IN = W - P * 2, F = 'system-ui,-apple-system,"Segoe UI",sans-serif', LIME = '#c6f432', MU = '#8b93a1', CARD = '#161a20';
+  const c = document.createElement('canvas'), x = c.getContext('2d');
+  const fit = (t, max) => { t = String(t); if (x.measureText(t).width <= max) return t; while (t.length > 1 && x.measureText(t + '…').width > max) t = t.slice(0, -1); return t.trim() + '…'; };
+  const rr = (X, Y, w, h, r) => { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); };
+  /* lay everything out first so the picture is exactly as tall as it needs to be */
+  const secs = [];
+  if (D.groups.length) secs.push({title:'🏋️  Workout', side:D.gym, blocks:D.groups.map(g => ({label:D.groups.length > 1 ? g.label : '', rows:g.items}))});
+  if (D.rec.length) secs.push({title:'🧖  Recovery', side:'', blocks:[{label:'', rows:D.rec}]});
+  if (D.fuel.length) secs.push({title:'🍳  ' + D.mealsLabel, side:'', blocks:[{label:'', rows:D.fuel}]});
+  const ROW = 104, HEAD = 86, LBL = 54, GAP = 36, TOP = 470, TILE = D.tiles.length ? 150 + GAP : 0;
+  const secH = s => HEAD + s.blocks.reduce((t, b) => t + (b.label ? LBL : 0) + b.rows.length * ROW, 0) + 14;
+  const H = TOP + TILE + secs.reduce((t, s) => t + secH(s) + GAP, 0) + 96;
+  c.width = W; c.height = H;
+  x.fillStyle = '#0b0d10'; x.fillRect(0, 0, W, H);
+  const g = x.createLinearGradient(0, 0, 0, 520); g.addColorStop(0, 'rgba(198,244,50,.20)'); g.addColorStop(1, 'rgba(198,244,50,0)'); x.fillStyle = g; x.fillRect(0, 0, W, 520);
+  /* photo */
+  const R = 120, cx = W / 2, cy = 190;
+  let im = null; if (D.avatar) im = await new Promise(res => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = () => res(null); i.src = D.avatar; });
+  x.save(); x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.closePath(); x.clip();
+  if (im) { const s = Math.max(2 * R / im.width, 2 * R / im.height), sw = 2 * R / s, sh = 2 * R / s; x.drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, cx - R, cy - R, 2 * R, 2 * R); }
+  else { x.fillStyle = CARD; x.fillRect(cx - R, cy - R, 2 * R, 2 * R); x.fillStyle = LIME; x.font = `800 110px ${F}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText((D.name || '?').charAt(0).toUpperCase(), cx, cy + 6); }
+  x.restore(); x.lineWidth = 8; x.strokeStyle = LIME; x.beginPath(); x.arc(cx, cy, R + 4, 0, Math.PI * 2); x.stroke();
+  x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+  x.fillStyle = '#fff'; x.font = `800 60px ${F}`; x.fillText(fit(D.name, IN), cx, 392);
+  x.fillStyle = LIME; x.font = `700 30px ${F}`; x.fillText(D.title.toUpperCase().split('').join(' '), cx, 438);
+  x.fillStyle = MU; x.font = `500 30px ${F}`; x.fillText(D.date, cx, 480 - 4);
+  let y = TOP + 40;
+  /* headline numbers */
+  if (D.tiles.length) { const n = D.tiles.length, tg = 20, tw = (IN - tg * (n - 1)) / n;
+    D.tiles.forEach((t, i) => { const X = P + i * (tw + tg); x.fillStyle = CARD; rr(X, y, tw, 150, 28); x.fill(); x.textAlign = 'center';
+      x.fillStyle = '#fff'; x.font = `800 ${n > 3 ? 44 : 52}px ${F}`; x.fillText(fit(t[0], tw - 24), X + tw / 2, y + 74); x.fillStyle = MU; x.font = `500 26px ${F}`; x.fillText(t[1], X + tw / 2, y + 116); });
+    y += 150 + GAP; }
+  /* sections */
+  secs.forEach(s => { const h = secH(s); x.fillStyle = CARD; rr(P, y, IN, h, 32); x.fill();
+    x.textAlign = 'left'; x.fillStyle = '#fff'; x.font = `800 38px ${F}`; x.fillText(s.title, P + 36, y + 58);
+    if (s.side) { x.textAlign = 'right'; x.fillStyle = MU; x.font = `500 28px ${F}`; x.fillText(s.side, P + IN - 36, y + 56); }
+    let ry = y + HEAD;
+    s.blocks.forEach(b => {
+      if (b.label) { x.textAlign = 'left'; x.fillStyle = LIME; x.font = `700 24px ${F}`; x.fillText(b.label.toUpperCase(), P + 36, ry + 34); ry += LBL; }
+      b.rows.forEach(r => { x.strokeStyle = 'rgba(255,255,255,.08)'; x.lineWidth = 2; x.beginPath(); x.moveTo(P + 36, ry); x.lineTo(P + IN - 36, ry); x.stroke();
+        x.textAlign = 'right'; x.fillStyle = '#fff'; x.font = `800 36px ${F}`; const bw = x.measureText(r.big).width; x.fillText(r.big, P + IN - 36, r.small ? ry + 48 : ry + 64);
+        let sw = 0; if (r.small) { x.fillStyle = MU; x.font = `500 26px ${F}`; const sm = fit(r.small, IN * .5); sw = x.measureText(sm).width; x.fillText(sm, P + IN - 36, ry + 84); }
+        const max = IN - 72 - Math.max(bw, sw) - 28;
+        x.textAlign = 'left'; x.fillStyle = '#fff'; x.font = `600 36px ${F}`; x.fillText(fit(r.name, max), P + 36, r.tag ? ry + 48 : ry + 64);
+        if (r.tag) { x.fillStyle = MU; x.font = `500 26px ${F}`; x.fillText(r.tag, P + 36, ry + 84); }
+        ry += ROW; }); });
+    y += h + GAP; });
+  x.textAlign = 'center'; x.fillStyle = LIME; x.font = `800 30px ${F}`; x.fillText('L I G H T W E I G H T', cx, H - 44);
+  try {
+    const blob = await new Promise((res, rej) => { try { c.toBlob(b => b ? res(b) : rej(new Error('blob')), 'image/png'); } catch(e) { rej(e); } });
+    if (S.card && S.card.url) URL.revokeObjectURL(S.card.url);
+    S.card = {blob, url:URL.createObjectURL(blob), caption:`${D.title} · ${D.date}`}; openModal('card');
+  } catch(e) { console.error(e); toast('Couldn’t make the picture.'); }
+}
+const cardModalFn = () => { const p = S.card; if (!p) return '';
+  return `<div class="sh"><b>My scorecard</b><button class="btn2" data-a="closeModal">Close</button></div>
+    <img class="preview" style="max-height:56vh;border-radius:16px" src="${p.url}" alt="Scorecard">
+    <button class="btn full sec" data-a="cardShare">📤 Send it</button>
+    <button class="btn2 full sec" data-a="cardCrew">Post to the crew</button>
+    <div class="note">Send it opens your phone’s share menu: Messages, WhatsApp, Instagram, or save it to Photos. Your weight and waist are not on it.</div>`; };
 function insightCard(){
   const r = S.docs.get('insight');
   const sec = (title, items, color) => items && items.length ? `<div class="sec"><label class="f" style="color:${color}">${title}</label>${items.map(x => `<div class="insi">${esc(x)}</div>`).join('')}</div>` : '';
@@ -1688,7 +1778,7 @@ Reply with JSON only: {"name": "short meal name, max 40 characters", "cal": inte
 
 /* ---------- modals ---------- */
 const MODALS = {};
-MODALS.weekplan = () => wpModalFn(); MODALS.intake = () => ikModalFn(); MODALS.myPlan = () => myPlanFn();
+MODALS.card = () => cardModalFn(); MODALS.weekplan = () => wpModalFn(); MODALS.intake = () => ikModalFn(); MODALS.myPlan = () => myPlanFn();
 /* ---------- CPAP screenshot (DreamMapper etc.) → sleep log ---------- */
 async function cpapShot(file){
   if (S.cpapBusy) return;
@@ -3126,6 +3216,11 @@ const A = {
   mealManual: () => { const j = S.mealJob; S.mealJob = null; openFood(j ? j.meal : guessMeal()); },
   insights: () => runInsights(),
   noop: () => {},
+  scoreCard: () => scMake(S.date),
+  cardShare: async () => { const p = S.card; if (!p) return; const file = new File([p.blob], 'lightweight-scorecard.png', {type:'image/png'});
+    try { if (navigator.canShare && navigator.canShare({files:[file]})) { await navigator.share({files:[file], title:p.caption}); return; } } catch(e) { if (e && e.name === 'AbortError') return; console.error(e); }
+    const a = document.createElement('a'); a.href = p.url; a.download = 'lightweight-scorecard.png'; document.body.appendChild(a); a.click(); a.remove(); toast('Saved. If nothing happened, press and hold the picture to save it.', 4000); },
+  cardCrew: () => { const p = S.card; if (!p) return; S.pic = {blob:p.blob, url:p.url, caption:p.caption.slice(0, 140), busy:false, warn:false}; openModal('pic'); },
   wpBuild: () => wpBuild(),
   wpOpen: () => openModal('weekplan'),
   wpAte: a => { const w = wpPlan(), x = w && (w.days[a.dataset.dn] || {})[a.dataset.m]; if (!x) return;
