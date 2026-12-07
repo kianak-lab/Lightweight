@@ -437,7 +437,7 @@ main > .card:not(.sb):not(.ai):nth-of-type(5n+5){--t:#d9541f}
 .wkex div{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid rgba(0,0,0,.07);font-size:14.5px}.wkex div:first-child{border-top:0}.wkex em{font-style:normal;color:var(--mu);white-space:nowrap}
 .wkr{display:grid;grid-template-columns:40px 1fr 22px;gap:8px;align-items:baseline;padding:7px 4px;border-top:1px solid var(--line);font-size:13.5px}.wkr:first-child{border-top:0}.wkr span{color:var(--mu);line-height:1.35}.wkr.cur{background:rgba(198,244,50,.14);border-radius:8px}.wkr i{font-style:normal;color:#34c759;font-weight:850}
 .lgp{grid-column:1/-1;justify-self:start;background:none;border:0;color:var(--blue);font-size:13px;font-weight:650;padding:2px 0}.lgoff input,.lgoff .lgu{opacity:.45}
-.wsub{font-size:12.5px;color:var(--mu);font-weight:650}.wbar{height:8px;border-radius:4px;background:#eef0f4;overflow:hidden;margin-top:4px}.wbar i{display:block;height:100%;background:#34c759;transition:width .25s}.ikbig{font-size:17px}.ikt{background:#fff;border-radius:12px;padding:10px;text-align:center}.ikt b{display:block;font-size:22px}.ikt span{font-size:12.5px;color:var(--mu)}.ikday{margin-top:10px}.ikday>span{color:var(--mu);font-size:13.5px}.ikmeal{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;background:none;border:0;border-top:1px solid rgba(0,0,0,.07);padding:8px 0;font:inherit;font-size:14.5px;color:inherit}.ikml .ikmeal:first-child{border-top:0}.ikmeal em{flex:none;font-style:normal;color:var(--mu);font-size:13px;white-space:nowrap}.drtop{display:flex;gap:12px;align-items:center}.drg{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:22px;background:var(--ac);color:#111}.wcnt{font-size:13px;color:var(--mu);margin-top:5px}.wfin{display:flex;align-items:center;gap:6px;margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(52,199,89,.12);font-size:14px}.wfin .lnk{margin-left:auto}.wskip{font-size:13px;color:var(--mu);padding:8px 0 2px}.wfinbtn{margin-top:14px}
+.wsub{font-size:12.5px;color:var(--mu);font-weight:650}.wbar{height:8px;border-radius:4px;background:#eef0f4;overflow:hidden;margin-top:4px}.wbar i{display:block;height:100%;background:#34c759;transition:width .25s}.wprow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.wprow:first-of-type{border-top:0}.wpm{flex:1;min-width:0}.wpl{font-size:12.5px;font-weight:700;color:var(--mu);text-transform:uppercase;letter-spacing:.04em}.wprow.next .wpl{color:#4a8a00}.wpn{font-size:15.5px;font-weight:600;margin-top:1px}.wps{font-size:13px;color:var(--mu);margin-top:2px}.wprow.done{opacity:.5}.wprow .btn,.wprow .btn2{flex:none;padding:8px 13px}.wpday{margin-top:16px;padding-top:12px;border-top:2px solid var(--line)}.ikbig{font-size:17px}.ikt{background:#fff;border-radius:12px;padding:10px;text-align:center}.ikt b{display:block;font-size:22px}.ikt span{font-size:12.5px;color:var(--mu)}.ikday{margin-top:10px}.ikday>span{color:var(--mu);font-size:13.5px}.ikmeal{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;background:none;border:0;border-top:1px solid rgba(0,0,0,.07);padding:8px 0;font:inherit;font-size:14.5px;color:inherit}.ikml .ikmeal:first-child{border-top:0}.ikmeal em{flex:none;font-style:normal;color:var(--mu);font-size:13px;white-space:nowrap}.drtop{display:flex;gap:12px;align-items:center}.drg{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:22px;background:var(--ac);color:#111}.wcnt{font-size:13px;color:var(--mu);margin-top:5px}.wfin{display:flex;align-items:center;gap:6px;margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(52,199,89,.12);font-size:14px}.wfin .lnk{margin-left:auto}.wskip{font-size:13px;color:var(--mu);padding:8px 0 2px}.wfinbtn{margin-top:14px}
 .wsec{font-size:12.5px;font-weight:700;color:var(--mu);margin:18px 0 2px}
 .wr{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
 .wck{flex:0 0 32px;width:32px;height:32px;border-radius:50%;border:2px solid #c3cad6;background:none;color:transparent;font-size:16px;font-weight:850;padding:0}
@@ -945,7 +945,7 @@ VIEWS.today = () => {
     ${todo.length ? `<div class="wsec">Still to do</div><div class="chips">${todo.map(t => `<button class="chip" data-a="lsGo" data-v="${t.tab}">${t.ic} ${esc(t.l)}</button>`).join('')}</div>` : ''}
     ${!woReal(dayWorkout(d)) && !(S.docs.get('d_' + d) || {}).off && !isSick(d) ? `<button class="btn2 full" style="margin-top:14px" data-a="offDay">😴 Mark ${d === today() ? 'today' : 'this day'} as a rest day</button>` : ''}</div>`;
   { const nw = new Date(), mn = nw.getHours()*60 + nw.getMinutes(); if (d === today() && (mn >= 18*60+30 || mn < 4*60)) h = sleepClockCard() + h; }
-  if (d === today()) { const fs = all('food').filter(f => f.date === d).sort((a, b) => (a.ts || 0) - (b.ts || 0)); h += eatNextCard(d, fs, sumFood(fs), st); }
+  if (d === today()) { const fs = all('food').filter(f => f.date === d).sort((a, b) => (a.ts || 0) - (b.ts || 0)); h += weekPlanMealCard(d, true) + eatNextCard(d, fs, sumFood(fs), st); }
   h += dayReviewCard(d);
   return h;
 };
@@ -974,7 +974,7 @@ VIEWS.food = () => {
   const pdays = Object.keys(byDay).sort().reverse().slice(0, 21);
   if (pdays.length) h += `<div class="card"><div class="ch"><h3>Photo diary</h3><span class="mu">tap a day</span></div><div class="list">${pdays.map(dd => { const fs = byDay[dd].sort((a, b) => (a.ts || 0) - (b.ts || 0)), tot = sumFood(all('food').filter(f => f.date === dd));
     return `<div class="it tap ${dd === d ? 'pdsel' : ''}" data-a="foodDay" data-v="${dd}"><div class="stack">${fs.slice(0, 4).map((f, i) => `<img src="${blobUrl(f.photo)}" alt="" loading="lazy" style="z-index:${10 - i}">`).join('')}${fs.length > 4 ? `<span>+${fs.length - 4}</span>` : ''}</div><div class="main"><div class="nm">${dd === today() ? 'Today' : fmtDate(dd)}</div><div class="sm">${fmt(tot.cal)} cal · ${fmt(tot.p)} g protein</div></div><span class="mu">›</span></div>`; }).join('')}</div></div>`;
-  h += mealPlanCard(d) + eatNextCard(d, foods, tot, st);
+  h = weekPlanMealCard(d) + h + (wpPlan() ? '' : mealPlanCard(d)) + eatNextCard(d, foods, tot, st);
   return h;
 };
 
@@ -1494,6 +1494,70 @@ function myPlanCard(){
   return `<div class="card tap" data-a="myPlan"><div class="ch"><h3>📋 My plan</h3><span class="mu">Open ›</span></div>
     <div style="font-size:15px">${tl.dir === 'hold' ? `Hold around <b>${fmt(tl.goal)} lb</b> and get fitter` : `<b>${fmt(tl.lbs)} → ${fmt(tl.goal)} lb</b> by ${fmtDate(end, {month:'short', day:'numeric'})} · ${left} week${left === 1 ? '' : 's'} to go`}</div>${myPlanPace(tl)}</div>`;
 }
+/* ---------- weekly meal plan: set meals for each day, in order ---------- */
+const WP_DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const wpDay = d => parseYmd(d).toLocaleDateString('en-US', {weekday:'short'});
+const wpPlan = () => { const w = S.docs.get('weekplan'); return w && w.days ? w : null; };
+async function wpBuild(){
+  if (S.wpBusy) return; S.wpBusy = true; render(); if (S.modal) renderModal();
+  const st = settings(), cut = addDays(today(), -21), seen = new Map();
+  all('food').filter(f => f.date >= cut && f.name).forEach(f => { const k = String(f.name).toLowerCase().slice(0, 50); seen.set(k, (seen.get(k) || 0) + 1); });
+  const eats = [...seen.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25).map(e => e[0]);
+  const plan = (st.plans || []).length ? myPlans().flatMap(p => p.days.map(x => x.lbl)) : [];
+  const q = x => JSON.stringify(String(x || '').slice(0, 400));
+  try {
+    const r = await aiApi.json(`You are the nutrition coach inside a fitness app. Build this person a 7-day meal plan (Mon to Sun) with Breakfast, Lunch, Dinner and Snacks each day.
+Daily targets: ${st.calTarget} calories (stay within 100 under, never over) and at least ${st.proteinTarget} g protein. Aim for 30 g or more of fibre a day.
+Their goals in their own words: ${q(st.myGoals || 'get leaner and fitter')}
+Foods they do not eat (never include): ${q(st.avoidFoods || 'none')}
+Foods they have actually eaten lately (build the plan mostly around this kind of food so it feels normal to them, but fix the portions): ${q(eats.join('; '))}
+Training days: ${[...new Set(plan)].join(', ') || 'unknown'}. Put a bit more carbs (rice, potatoes, oats, bread) on training days and less on other days.
+RULES: Simple, everyday meals a regular person can cook or grab. Give clear portions in the name (e.g. "Grilled chicken 6 oz, 1/2 cup rice, big salad"). Every meal has a solid protein source. Every lunch and dinner has vegetables or beans. Keep rice to about 1/2 to 1 cup cooked. Repeat meals across the week so shopping and cooking are easy: about 3 different breakfasts, 4 lunches, 4 dinners, 3 snacks, and let a dinner come back as the next day's lunch as leftovers. No extreme dieting, no medical advice. Plain words.
+Each meal is {"name":"...","cal":number,"p":protein grams,"c":carb grams,"f":fat grams,"fib":fibre grams}. Each day's four meals must add up to the daily targets.
+Reply with JSON only, exactly: {"days":{"Mon":{"Breakfast":{},"Lunch":{},"Dinner":{},"Snacks":{}},"Tue":{},"Wed":{},"Thu":{},"Fri":{},"Sat":{},"Sun":{}},"shop":["12 to 20 short shopping list items for the week with rough amounts"],"tips":["2 short prep tips, under 20 words each"]}`);
+    const days = {}; let ok = 0;
+    WP_DAYS.forEach(dn => { const src = (r && r.days && r.days[dn]) || {}, o = {};
+      MEALS.forEach(m => { const x = src[m]; if (x && x.name && num(x.cal) > 0 && num(x.cal) < 1800) { o[m] = {name:String(x.name).slice(0, 110), cal:Math.round(num(x.cal)), p:Math.round(num(x.p)), c:Math.round(num(x.c)), f:Math.round(num(x.f)), fib:Math.round(num(x.fib))}; ok++; } });
+      days[dn] = o; });
+    if (ok < 20) throw new Error('plan came back incomplete');
+    const arr = (a, n, len) => (Array.isArray(a) ? a : []).slice(0, n).map(x => String(x).slice(0, len));
+    put('weekplan', {kind:'weekplan', days, cal:st.calTarget, protein:st.proteinTarget, shop:arr(r.shop, 24, 80), tips:arr(r.tips, 3, 200), ts:Date.now()});
+    toast('Your meal plan is ready 🍽️');
+  } catch(e) { toast('Couldn’t build the meal plan right now (' + String((e && e.message) || 'error').slice(0, 60) + '). Try again.'); }
+  S.wpBusy = false; render(); if (S.modal) renderModal();
+}
+const wpTot = day => MEALS.reduce((t, m) => { const x = day[m]; return x ? {cal:t.cal + x.cal, p:t.p + x.p, fib:t.fib + num(x.fib)} : t; }, {cal:0, p:0, fib:0});
+/* which planned meal is next today: the first one in order that has nothing logged or skipped */
+function wpNext(d){
+  const w = wpPlan(); if (!w) return null; const day = w.days[wpDay(d)] || {}, have = new Set(all('food').filter(f => f.date === d).map(f => f.meal || 'Snacks')), sk = skipsOf(d);
+  return MEALS.find(m => day[m] && !have.has(m) && !sk.includes(m)) || null;
+}
+function wpRows(d, dn, canLog){
+  const w = wpPlan(), day = (w && w.days[dn]) || {}, have = canLog ? new Set(all('food').filter(f => f.date === d).map(f => f.meal || 'Snacks')) : new Set(), nx = canLog ? wpNext(d) : null;
+  return MEALS.map(m => { const x = day[m]; if (!x) return ''; const done = have.has(m), isNext = m === nx;
+    return `<div class="wprow ${done ? 'done' : ''} ${isNext ? 'next' : ''}"><div class="wpm"><div class="wpl">${done ? '✓ ' : ''}${m}${isNext ? ' · next' : ''}</div><div class="wpn">${esc(x.name)}</div><div class="wps">${fmt(x.cal)} cal · ${x.p} g protein${num(x.fib) ? ` · ${x.fib} g fibre` : ''}</div></div>${canLog && !done ? `<button class="${isNext ? 'btn' : 'btn2'}" data-a="wpAte" data-m="${m}" data-dn="${dn}">Ate it</button>` : ''}</div>`; }).join('');
+}
+function weekPlanMealCard(d, compact){
+  if (!S.sample) return '';
+  const w = wpPlan();
+  if (!w) return compact ? '' : `<div class="card"><div class="ch"><h3>🗓️ My meal plan</h3></div><div class="note" style="margin-top:0">Get set meals for every day of the week, built around your goals, your calories and protein, and the food you already eat.</div>
+    <button class="btn full sec" data-a="wpBuild" ${S.wpBusy ? 'disabled' : ''}>${S.wpBusy ? '<span class="spin"></span> Building your week…' : '✨ Build my meal plan'}</button></div>`;
+  const dn = wpDay(d), day = w.days[dn] || {}, t = wpTot(day), isToday = d === today();
+  if (compact) { const nx = wpNext(d); if (!nx) return ''; const x = day[nx];
+    return `<div class="card"><div class="ch"><h3>🍽️ Next meal · ${nx}</h3><button class="btn2" style="padding:6px 11px" data-a="wpOpen">Week</button></div>
+      <div class="wprow next" style="border:0;padding-top:0"><div class="wpm"><div class="wpn">${esc(x.name)}</div><div class="wps">${fmt(x.cal)} cal · ${x.p} g protein</div></div><button class="btn" data-a="wpAte" data-m="${nx}" data-dn="${dn}">Ate it</button></div></div>`; }
+  return `<div class="card"><div class="ch"><h3>🗓️ ${isToday ? 'Today’s meals' : DAYFULL[dn] + '’s meals'}</h3><button class="btn2" style="padding:6px 11px" data-a="wpOpen">Whole week</button></div>
+    ${wpRows(d, dn, isToday)}<div class="note">Plan for the day: ${fmt(t.cal)} cal · ${t.p} g protein${t.fib ? ` · ${t.fib} g fibre` : ''}. Ate something else? Just log it the normal way.</div></div>`;
+}
+const wpModalFn = () => {
+  const w = wpPlan(); if (!w) return '';
+  const tdn = wpDay(today()), order = [...WP_DAYS.slice(WP_DAYS.indexOf(tdn)), ...WP_DAYS.slice(0, WP_DAYS.indexOf(tdn))];
+  return `<div class="sh"><div><div class="wsub">${fmt(w.cal)} cal · ${w.protein} g protein a day</div><b>My meal plan</b></div><button class="btn" data-a="closeModal">Done</button></div>
+    ${order.map(dn => { const t = wpTot(w.days[dn] || {}); return `<div class="wpday"><div class="gst"><b>${DAYFULL[dn]}${dn === tdn ? ' · today' : ''}</b><span>${fmt(t.cal)} cal · ${t.p} g</span></div>${wpRows(today(), dn, dn === tdn)}</div>`; }).join('')}
+    ${(w.shop || []).length ? `<div class="wpday"><div class="gst"><b>🛒 Shopping list</b></div>${w.shop.map(x => `<div class="wps" style="padding:4px 0;font-size:14.5px;color:var(--tx)">• ${esc(x)}</div>`).join('')}</div>` : ''}
+    ${(w.tips || []).map(x => `<div class="insi">💡 ${esc(x)}</div>`).join('')}
+    <button class="btn2 full sec" data-a="wpBuild" ${S.wpBusy ? 'disabled' : ''}>${S.wpBusy ? '<span class="spin"></span> Building your week…' : '🔄 Build a new week'}</button><div class="note">A guide, not medical advice.</div>`;
+};
 function mealPlanCard(d){
   const mp = S.docs.get('mealplan'); if (!mp || !mp.meals || d !== today()) return '';
   const meal = nextMeal(d, all('food').filter(f => f.date === d)), list = mp.meals[meal] || []; if (!list.length) return '';
@@ -1598,7 +1662,7 @@ Reply with JSON only: {"name": "short meal name, max 40 characters", "cal": inte
 
 /* ---------- modals ---------- */
 const MODALS = {};
-MODALS.intake = () => ikModalFn(); MODALS.myPlan = () => myPlanFn();
+MODALS.weekplan = () => wpModalFn(); MODALS.intake = () => ikModalFn(); MODALS.myPlan = () => myPlanFn();
 /* ---------- CPAP screenshot (DreamMapper etc.) → sleep log ---------- */
 async function cpapShot(file){
   if (S.cpapBusy) return;
@@ -3010,6 +3074,10 @@ const A = {
   mealManual: () => { const j = S.mealJob; S.mealJob = null; openFood(j ? j.meal : guessMeal()); },
   insights: () => runInsights(),
   noop: () => {},
+  wpBuild: () => wpBuild(),
+  wpOpen: () => openModal('weekplan'),
+  wpAte: a => { const w = wpPlan(), x = w && (w.days[a.dataset.dn] || {})[a.dataset.m]; if (!x) return;
+    put('f_' + uid36(), {kind:'food', date:today(), meal:a.dataset.m, name:x.name, cal:x.cal, p:x.p, c:x.c, f:x.f, ts:Date.now(), src:'plan'}); toast(`${a.dataset.m} logged · ${fmt(x.cal)} cal`); render(); if (S.modal) renderModal(); },
   intake: () => openIntake(),
   myPlan: () => openModal('myPlan'),
   ikSkip: () => { put('settings', {...settings(), kind:'settings', intakeSkip:true}); S.ik = null; closeModal(); toast('You can build your plan anytime from Settings.'); },
