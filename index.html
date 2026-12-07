@@ -679,7 +679,7 @@ const aiApi = {
     let data = null; try { data = await res.json(); } catch(_) {}
     if (!res.ok) { const e = new Error((data && data.error) || ('AI error ' + res.status)); e.code = res.status === 429 ? 'rate_limited' : 'ai_error'; console.error(e); throw e; }
     const t = String((data && data.text) || '').replace(/```(?:json)?/g, ''), a = t.indexOf('{'), b = t.lastIndexOf('}');
-    if (a < 0 || b <= a) { console.error('AI reply', t); throw new Error('AI reply wasn’t readable'); }
+    if (a < 0 || b <= a) { console.error('AI reply', t); throw new Error(data && data.stop === 'max_tokens' ? 'AI reply was too long' : t.trim() ? 'AI reply wasn’t readable' : 'AI sent back nothing'); }
     try { return JSON.parse(t.slice(a, b + 1)); } catch(_) { console.error('AI reply', t); throw new Error('AI reply was cut off'); }
   },
   async limits(){ return {images:true}; }
@@ -1504,27 +1504,35 @@ async function wpBuild(){
   if (S.wpBusy) return; S.wpBusy = true; render(); if (S.modal) renderModal();
   const st = settings(), cut = addDays(today(), -21), seen = new Map();
   all('food').filter(f => f.date >= cut && f.name).forEach(f => { const k = String(f.name).toLowerCase().slice(0, 50); seen.set(k, (seen.get(k) || 0) + 1); });
-  const eats = [...seen.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25).map(e => e[0]);
+  const eats = [...seen.entries()].sort((a, b) => b[1] - a[1]).slice(0, 20).map(e => e[0]);
   const q = x => JSON.stringify(String(x || '').slice(0, 400));
-  try {
-    const r = await aiApi.json(`You are the nutrition coach inside a fitness app. Build this person a meal-prep plan for the week. They cook twice a week and eat the same meals for 3 days so they never have to think about food.
-Batch A: cooked Sunday, eaten Monday, Tuesday, Wednesday. Batch B: cooked Wednesday evening, eaten Thursday, Friday, Saturday. Sunday is a simple fresh day with its own easy meals.
-Each batch has ONE breakfast, ONE lunch, ONE dinner and ONE snack, eaten on each of its 3 days. Batch A and batch B must be different meals so the week has variety.
-Daily targets: ${st.calTarget} calories (stay within 100 under, never over) and at least ${st.proteinTarget} g protein. Aim for 30 g or more of fibre a day. The four meals of a batch must add up to these daily targets.
+  const base = `You are the nutrition coach inside a fitness app.
+Daily targets: ${st.calTarget} calories (stay within 100 under, never over) and at least ${st.proteinTarget} g protein. Aim for 30 g or more of fibre a day. Breakfast + lunch + dinner + snack must add up to these daily targets.
 Their goals in their own words: ${q(st.myGoals || 'get leaner and fitter')}
 Foods they do not eat (never include): ${q(st.avoidFoods || 'none')}
-Foods they have actually eaten lately (build mostly around this kind of food so it feels normal to them, but fix the portions): ${q(eats.join('; '))}
-RULES: Simple food that reheats well and keeps 3 days in the fridge. Lunch and dinner are batch-cooked; breakfast and snack can be quick to put together (eggs, yogurt, oats, shakes, fruit). Clear portions per serving in the meal name (e.g. "Grilled chicken 6 oz, 1/2 cup rice, roasted vegetables"). Every meal has a solid protein source. Lunch and dinner have vegetables or beans. Rice about 1/2 to 1 cup cooked per serving. No extreme dieting, no medical advice. Plain words.
-Each meal is {"name":"...","cal":number,"p":protein grams,"c":carb grams,"f":fat grams,"fib":fibre grams} for ONE serving.
-"cook" is 4 to 7 short steps for the cook-up, with the TOTAL batch amounts for all 3 days (e.g. "Bake 2.25 lb chicken breast at 400F for 22 min", "Cook 1.5 cups dry rice", "Portion into 6 containers: 3 lunches, 3 dinners"). "shop" is the shopping list for that batch with total amounts, 8 to 14 items.
-Reply with JSON only, exactly: {"A":{"meals":{"Breakfast":{},"Lunch":{},"Dinner":{},"Snacks":{}},"cook":[],"shop":[]},"B":{"meals":{},"cook":[],"shop":[]},"Sun":{"Breakfast":{},"Lunch":{},"Dinner":{},"Snacks":{}},"tips":["2 short tips on storing or reheating, under 20 words each"]}`);
-    const meals = src => { const o = {}; MEALS.forEach(m => { const x = (src || {})[m]; if (x && x.name && num(x.cal) > 0 && num(x.cal) < 1800) o[m] = {name:String(x.name).slice(0, 110), cal:Math.round(num(x.cal)), p:Math.round(num(x.p)), c:Math.round(num(x.c)), f:Math.round(num(x.f)), fib:Math.round(num(x.fib))}; }); return o; };
-    const arr = (a, n, len) => (Array.isArray(a) ? a : []).slice(0, n).map(x => String(x).slice(0, len));
-    const A = meals(r && r.A && r.A.meals), B = meals(r && r.B && r.B.meals); let sun = meals(r && r.Sun);
-    if (Object.keys(A).length < 3 || Object.keys(B).length < 3) throw new Error('plan came back incomplete');
+Foods they have eaten lately (build mostly around this kind of food so it feels normal, but fix the portions): ${q(eats.join('; '))}
+Every meal has a solid protein source; lunch and dinner have vegetables or beans; rice about 1/2 to 1 cup cooked per serving. Clear portions for ONE serving in each meal name. No extreme dieting. Plain words.
+Each meal is {"name":"...","cal":number,"p":protein g,"c":carb g,"f":fat g,"fib":fibre g}.`;
+  const prepAsk = (label, avoid) => aiApi.json(`${base}
+This is a meal-prep batch: cooked on ${label} and eaten for 3 days in a row. ONE breakfast, ONE lunch, ONE dinner, ONE snack, the same each day. Food must reheat well and keep 3 days in the fridge. Breakfast and snack can be quick to put together (eggs, yogurt, oats, shakes, fruit).${avoid ? ` Make it clearly different from these meals: ${q(avoid)}.` : ''}
+"cook": 4 to 6 short steps with TOTAL amounts for 3 days (e.g. "Bake 2.25 lb chicken breast at 400F for 22 min"). "shop": 8 to 12 shopping items with total amounts.
+Reply with JSON only, nothing else: {"meals":{"Breakfast":{},"Lunch":{},"Dinner":{},"Snacks":{}},"cook":[],"shop":[]}`);
+  const meals = src => { const o = {}; MEALS.forEach(m => { const x = (src || {})[m]; if (x && x.name && num(x.cal) > 0 && num(x.cal) < 1800) o[m] = {name:String(x.name).slice(0, 110), cal:Math.round(num(x.cal)), p:Math.round(num(x.p)), c:Math.round(num(x.c)), f:Math.round(num(x.f)), fib:Math.round(num(x.fib))}; }); return o; };
+  const arr = (a, n, len) => (Array.isArray(a) ? a : []).slice(0, n).map(x => String(x).slice(0, len));
+  try {
+    const rA = await prepAsk('Sunday for Monday to Wednesday'), A = meals(rA && rA.meals);
+    if (Object.keys(A).length < 3) throw new Error('first batch came back incomplete');
+    const names = Object.values(A).map(x => x.name).join('; ');
+    const [rB, rS] = await Promise.all([
+      prepAsk('Wednesday evening for Thursday to Saturday', names),
+      aiApi.json(`${base}
+This is Sunday, a fresh cooking day (they also batch-cook that day). Give simple, easy meals, different from these: ${q(names)}. Also give 2 short tips on storing or reheating meal-prep food, under 20 words each.
+Reply with JSON only, nothing else: {"Breakfast":{},"Lunch":{},"Dinner":{},"Snacks":{},"tips":[]}`).catch(() => null)]);
+    const B = meals(rB && rB.meals); let sun = meals(rS);
+    if (Object.keys(B).length < 3) throw new Error('second batch came back incomplete');
     if (Object.keys(sun).length < 3) sun = B;
     const days = {Sun:sun}; WP_PREPS[0].days.forEach(d => days[d] = A); WP_PREPS[1].days.forEach(d => days[d] = B);
-    put('weekplan', {kind:'weekplan', days, cal:st.calTarget, protein:st.proteinTarget, preps:[{...WP_PREPS[0], cook:arr(r.A.cook, 8, 160), shop:arr(r.A.shop, 16, 80)}, {...WP_PREPS[1], cook:arr(r.B.cook, 8, 160), shop:arr(r.B.shop, 16, 80)}], tips:arr(r.tips, 3, 200), ts:Date.now()});
+    put('weekplan', {kind:'weekplan', days, cal:st.calTarget, protein:st.proteinTarget, preps:[{...WP_PREPS[0], cook:arr(rA.cook, 8, 160), shop:arr(rA.shop, 16, 80)}, {...WP_PREPS[1], cook:arr(rB.cook, 8, 160), shop:arr(rB.shop, 16, 80)}], tips:arr(rS && rS.tips, 3, 200), ts:Date.now()});
     toast('Your meal prep plan is ready 🍽️');
   } catch(e) { toast('Couldn’t build the meal plan right now (' + String((e && e.message) || 'error').slice(0, 60) + '). Try again.'); }
   S.wpBusy = false; render(); if (S.modal) renderModal();
