@@ -584,7 +584,7 @@ function startApp(session){
     for (const id in pending) { const j = pending[id]; if (j.op === 'set') m.set(id, j.data); else m.delete(id); }
     S.docs = m;
     const first = !S.loaded; S.loaded = true; clearTimeout(t); banner('');
-    if (first) { setTimeout(mergeDayDupes, 600); setTimeout(pauseOnce, 900); setTimeout(gutOnce, 1400); setTimeout(steps8kOnce, 1900); setTimeout(musicOnce, 2400); setTimeout(unmixOnce, 2900); }
+    if (first) { setTimeout(mergeDayDupes, 600); setTimeout(pauseOnce, 900); setTimeout(gutOnce, 1400); setTimeout(steps8kOnce, 1900); setTimeout(musicOnce, 2400); setTimeout(unmixOnce, 2900); setTimeout(suppOnce, 3300); }
     if (first && !num((S.docs.get('settings') || {}).goalWeight) && !(S.docs.get('settings') || {}).intakeSkip) setTimeout(() => { if (!S.modal) openIntake(); }, 1200);
     if (first && S.pendingImport) setTimeout(() => openModal('importOld'), 300);
     scheduleRender(); scheduleCrewSync();
@@ -943,7 +943,7 @@ VIEWS.today = () => {
     <div class="wsec">Done ${d === today() ? 'today' : 'this day'}</div>
     ${rows.length ? rows.map(r => { const arm = r.del && S.dnArm === r.del; return `<div class="dn tap ${arm ? 'arm' : ''}" data-a="lsGo" data-v="${r.tab}">${r.del ? `<button class="dnx" data-a="dnDel" data-k="${esc(r.del)}" aria-label="Remove ${esc(r.a)}">${arm ? '✕' : '✓'}</button>` : '<i>✓</i>'}<div><b>${esc(r.a)}</b>${arm ? '<em class="armt">Tap ✕ again to remove it</em>' : r.b ? `<em>${esc(r.b)}</em>` : ''}</div><span>${esc(r.v)}</span></div>`; }).join('') + `<div class="note">Logged something by mistake? Tap its green tick to remove it.</div>` : `<div class="empty">Nothing logged yet. Start with the buttons below.</div>`}
     ${rows.length ? `<button class="btn2 full" style="margin-top:12px" data-a="scoreCard">📤 Share my scorecard</button>` : ''}
-    ${todo.length ? `<div class="wsec">Still to do</div><div class="chips">${todo.map(t => `<button class="chip" data-a="lsGo" data-v="${t.tab}">${t.ic} ${esc(t.l)}</button>`).join('')}</div>` : ''}
+    ${todo.length ? `<div class="wsec">Still to do</div><div class="chips">${todo.map(t => `<button class="chip" data-a="${t.act || 'lsGo'}" data-v="${t.tab}">${t.ic} ${esc(t.l)}</button>`).join('')}</div>` : ''}
     ${!woReal(dayWorkout(d)) && !(S.docs.get('d_' + d) || {}).off && !isSick(d) ? `<button class="btn2 full" style="margin-top:14px" data-a="offDay">😴 Mark ${d === today() ? 'today' : 'this day'} as a rest day</button>` : ''}</div>`;
   { const nw = new Date(), mn = nw.getHours()*60 + nw.getMinutes(); if (d === today() && (mn >= 18*60+30 || mn < 4*60)) h = sleepClockCard() + h; }
   if (d === today()) { const fs = all('food').filter(f => f.date === d).sort((a, b) => (a.ts || 0) - (b.ts || 0)); h += weekPlanMealCard(d, true) + eatNextCard(d, fs, sumFood(fs), st); }
@@ -1258,6 +1258,7 @@ function insightData(){
     goals:{inTheirOwnWords:st.myGoals || null, stepsPerDay:num(st.dailySteps) || null, bikeMinutesPerDay:num(st.bikeMin) || null, startWeight:st.startWeight, goalWeight:st.goalWeight, calories:st.calTarget, proteinG:st.proteinTarget, sleepHours:st.sleepTarget, foodsToAvoid:st.avoidFoods || null, perWeek:Object.fromEntries(WEEKLY.filter(([k]) => num(st[k])).map(([k,,l]) => [l, num(st[k])])), strengthGoals:(st.liftGoals || []).filter(g => !g.off).map(g => `${g.ex}: ${g.target} ${g.unit === 'day' ? 'reps a day' : g.unit === 'set' ? 'reps in 1 set' : 'lb'}`)},
     thisWeekSoFar:weekCounts(),
     loggingStreakDays:calcStreak(),
+    supplementsLast14Days:supps().length ? suppStats(14) : undefined,
     weighIns:ws.filter(w => w.date >= addDays(t, -60)).map(w => [w.date, num(w.lbs), w.waist || null]),
     weightChangePerWeekLb: rate == null ? null : round(rate, 2),
     last14Days:days.map(d => { const f = sumFood(foods.filter(x => x.date === d)), s = S.docs.get('s_'+d), c = S.docs.get('d_'+d) || {};
@@ -1301,6 +1302,7 @@ function dayReviewData(d){
     weightLb:num(wt.lbs) || null, waistIn:num(wt.waist) || null, sleep:s ? {hours:round(sleepTotal(d), 2), cpap:s.cpap || undefined} : null, napMinutes:napMin(d) || null,
     steps:stepsOf(d) || null, gym:num(day.gymIn) ? `${gymTime(day.gymIn)}${num(day.gymOut) ? ' to ' + gymTime(day.gymOut) : ''}` : null,
     workout:w ? {finishedEarly:!!w.finished, done:(w.exercises || []).filter(exCounts).map(e => `${e.name}: ${setsStr((e.sets || []).filter(x => num(x.r) > 0 || num(x.w) > 0)) || 'ticked'}`), skipped:(w.exercises || []).filter(e => !exCounts(e)).map(e => e.name)} : null,
+    supplements:supps().length ? {taken:supps().filter(x => suppTaken(d).includes(x.id)).map(x => x.name), missed:supps().filter(x => !suppTaken(d).includes(x.id)).map(x => x.name)} : undefined,
     restDay:!!day.off, recovering:!!day.sick, recovery:recOf(d).map(r => `${r.t} ${r.m} min`), recoverySkippedNoTime:!!day.recSkip,
     last7DaysForContext:full.last14Days.slice(-8, -1), weightTrendPerWeekLb:full.weightChangePerWeekLb};
 }
@@ -1767,6 +1769,33 @@ function forecastCard(){
     h += `<button class="btn full sec" data-a="forecast" ${S.fcBusy ? 'disabled' : ''}>${S.fcBusy ? '<span class="spin"></span> Reading your trends…' : r ? '✨ Update the AI forecast' : '✨ Get the AI forecast'}</button>`; }
   return h + `<div class="note">A projection from your own logs, not a promise. It gets sharper the more you log.</div></div>`;
 }
+/* ---------- supplements: a short list you tick off each day ---------- */
+const SUPP_QUICK = [['Creatine','5 g'],['Glutamine','5 g'],['Protein powder','1 scoop'],['Vitamin D',''],['Omega-3',''],['Magnesium',''],['Multivitamin','']];
+const supps = () => (settings().supps || []).filter(x => x && x.id && x.name);
+const suppTaken = d => ((S.docs.get('d_' + d) || {}).supp || []).filter(id => supps().some(x => x.id === id));
+function suppToggle(id, d){ const x = dayDoc(d), cur = new Set(x.supp || []); cur.has(id) ? cur.delete(id) : cur.add(id); x.supp = [...cur]; put('d_' + d, x); }
+function suppAdd(name, dose){ name = String(name || '').trim().slice(0, 40); if (!name) return toast('Type the name.'); const st = settings(), list = st.supps || [];
+  if (list.some(x => x.name.toLowerCase() === name.toLowerCase())) return toast('That one is already on your list.');
+  put('settings', {...st, kind:'settings', supps:[...list, {id:uid36(), name, dose:String(dose || '').trim().slice(0, 20)}]}); }
+/* how many of the last n days each one was taken */
+function suppStats(n){ const t = today(), days = Array.from({length:n}, (_, i) => addDays(t, -i)); return supps().map(x => ({name:x.name, dose:x.dose || null, daysTaken:days.filter(d => ((S.docs.get('d_' + d) || {}).supp || []).includes(x.id)).length, outOf:n})); }
+function suppStreak(id){ let n = 0, d = today(); if (!((S.docs.get('d_' + d) || {}).supp || []).includes(id)) d = addDays(d, -1); while (((S.docs.get('d_' + d) || {}).supp || []).includes(id)) { n++; d = addDays(d, -1); } return n; }
+const suppModalFn = () => { const d = S.date, list = supps(), taken = new Set(suppTaken(d)), left = SUPP_QUICK.filter(q => !list.some(x => x.name.toLowerCase() === q[0].toLowerCase()));
+  return `<div class="sh"><div><div class="wsub">${d === today() ? 'Today' : fmtDate(d, {weekday:'short', month:'short', day:'numeric'})}</div><b>💊 Supplements</b></div><button class="btn" data-a="closeModal">Done</button></div>
+    ${list.length ? list.map(x => { const on = taken.has(x.id), st = suppStreak(x.id); return `<div class="wr ${on ? 'on' : ''}"><button class="wck" data-a="suppTick" data-v="${x.id}" aria-label="Took ${esc(x.name)}">✓</button>
+      <button class="wnm" data-a="suppTick" data-v="${x.id}"><b>${esc(x.name)}</b><em>${[x.dose, st > 1 ? `${st} days in a row` : ''].filter(Boolean).map(esc).join(' · ') || (on ? 'Taken' : 'Tap when you take it')}</em></button>
+      <button class="lnk" data-a="suppDel" data-v="${x.id}">Remove</button></div>`; }).join('') : `<div class="note" style="font-size:15px">Add what you take. Then tick each one off every day, right from the Today page.</div>`}
+    <div class="wsec">Add one</div>
+    ${left.length ? `<div class="chips">${left.map(q => `<button class="chip" data-a="suppQuick" data-v="${q[0]}">＋ ${q[0]}</button>`).join('')}</div>` : ''}
+    <div class="grid2" style="margin-top:10px"><div><label class="f">Name</label><input id="spName" placeholder="e.g. Zinc" maxlength="40"></div><div><label class="f">Amount (optional)</label><input id="spDose" placeholder="e.g. 5 g" maxlength="20"></div></div>
+    <button class="btn2 full sec" data-a="suppAddBtn">Add to my list</button>
+    <div class="note">This only tracks what you take. Check with your doctor or pharmacist about what’s right for you.</div>`; };
+/* one-time: Kian (Dec 10) started creatine and glutamine */
+function suppOnce(){
+  const st = settings(); if (st.mig_supp1 || slugName(S.myName || '') !== 'kian' || !S.docs.has('settings')) return;
+  const list = st.supps || [], add = ['Creatine','Glutamine'].filter(n => !list.some(x => x.name.toLowerCase() === n.toLowerCase())).map(n => ({id:uid36(), name:n, dose:''}));
+  put('settings', {...st, kind:'settings', supps:[...list, ...add], mig_supp1:true});
+}
 function insightCard(){
   const r = S.docs.get('insight');
   const sec = (title, items, color) => items && items.length ? `<div class="sec"><label class="f" style="color:${color}">${title}</label>${items.map(x => `<div class="insi">${esc(x)}</div>`).join('')}</div>` : '';
@@ -1865,7 +1894,7 @@ Reply with JSON only: {"name": "short meal name, max 40 characters", "cal": inte
 
 /* ---------- modals ---------- */
 const MODALS = {};
-MODALS.card = () => cardModalFn(); MODALS.weekplan = () => wpModalFn(); MODALS.intake = () => ikModalFn(); MODALS.myPlan = () => myPlanFn();
+MODALS.supps = () => suppModalFn(); MODALS.card = () => cardModalFn(); MODALS.weekplan = () => wpModalFn(); MODALS.intake = () => ikModalFn(); MODALS.myPlan = () => myPlanFn();
 /* ---------- CPAP screenshot (DreamMapper etc.) → sleep log ---------- */
 async function cpapShot(file){
   if (S.cpapBusy) return;
@@ -2067,6 +2096,8 @@ function todayDone(d){
   MEALS.forEach(m => { const fs = foods.filter(f => f.meal === m);
     if (fs.length) add(m, fs.map(f => f.name).join(', ').slice(0, 44), `${fmt(sumFood(fs).cal)} cal`, 'food', 'meal:' + m);
     else if (skip.includes(m)) add(m, 'Skipped', '—', 'food', 'meal:' + m); else if (m !== 'Snacks') need(m === 'Breakfast' ? '🍳' : m === 'Lunch' ? '🥪' : '🍽️', m, 'food'); });
+  { const sl2 = supps(), tk = suppTaken(d); if (tk.length) add('Supplements', sl2.filter(x => tk.includes(x.id)).map(x => x.name).join(', ').slice(0, 44), tk.length === sl2.length ? '✓' : `${tk.length} of ${sl2.length}`, 'supps', 'supp');
+    sl2.filter(x => !tk.includes(x.id)).forEach(x => todo.push({ic:'💊', l:x.name, tab:x.id, act:'suppTick'})); }
   const wo0 = dayWorkout(d), wo = wo0 && ((day.off || sick) && !woReal(wo0) ? null : wo0);
   if (wo && (wo.exercises || []).length) { const mins = woMins(wo), any = wo.exercises.some(e => e.ticked);
     woGroups(wo).forEach((g, gi) => { const n = g.items.filter(x => x.ex.ticked).length, logged = g.items.some(x => exCounts(x.ex) && (x.ex.sets || []).some(s => num(s.w) > 0 || num(s.r) > 0));
@@ -2095,6 +2126,7 @@ function dnRemove(k, d){
   else if (t === 'steps') { if (S.docs.has('steps_' + d)) del('steps_' + d); const x = day(); if (x.steps) { x.steps = 0; put('d_' + d, x); } }
   else if (t === 'bike') { const x = day(); x.bike = []; put('d_' + d, x); }
   else if (t === 'gym') { const x = day(); x.gymIn = 0; x.gymOut = 0; put('d_' + d, x); }
+  else if (t === 'supp') { const x = day(); x.supp = []; put('d_' + d, x); }
   else if (t === 'recskip') { const x = day(); x.recSkip = false; put('d_' + d, x); }
 }
 /* ---------- hype: big lines on screen + your own voice clips when you tick an exercise; playlist button ---------- */
@@ -2360,6 +2392,7 @@ function logScore(d){
   if (num(st.dailySteps) && (hasAutoSteps() || stepsOf(d) > 0)) items.push({k:'Steps', ic:'🚶', pts:1, got:sick || stepsOf(d) > 0 ? 1 : 0, tab:'moveCard'});
   const recTypes = new Set(recOf(d).map(x => x.t)).size;
   items.push({k:'Recovery', ic:'🧖', pts:1, got:sick || recTypes ? 1 : 0, tab:'recCard'});
+  if (supps().length) items.push({k:'Supplements', ic:'💊', pts:1, got:suppTaken(d).length >= supps().length ? 1 : 0, tab:'supps'});
   const req = items.filter(x => !x.bonus), max = req.reduce((a, x) => a + x.pts, 0), got = req.reduce((a, x) => a + x.got, 0);
   return {items, score:Math.round(got / max * 100) / 10, got, max, bonus:Math.max(0, recTypes - 1)};
 }
@@ -2848,6 +2881,7 @@ MODALS.settings = () => {
   const fld = (k, l, step) => `<div><label class="f">${l}</label><input type="number" inputmode="decimal" step="${step||1}" data-st="${k}" value="${esc(st[k])}"></div>`;
   return `<div class="sh"><b>Settings</b><button class="btn2" data-a="closeModal">Close</button></div>
     <button class="btn full" data-a="editGoals">🎯 Edit my goals</button>
+    <button class="btn2 full sec" data-a="supps">💊 My supplements</button>
     <button class="btn2 full sec" data-a="${st.intake ? 'myPlan' : 'intake'}">${st.intake ? '📋 My plan' : '✨ Build my plan (routine, meals, timeline)'}</button>
     <button class="btn2 full sec" data-a="hype">🔥 Hype and music</button>
     <div class="sec card" style="margin-top:16px"><h3>Back up your data</h3><div class="note">Copies everything as text you can paste into a note or email to yourself.</div>
@@ -3182,7 +3216,7 @@ const A = {
   gymClear: () => { try { localStorage.removeItem(GYMKEY); localStorage.removeItem(GYMIMG); } catch(e) {} S.gymEdit = false; closeModal(); toast('Gym pass removed'); },
   gymTimes: () => { S.gymEdit = false; openModal('gym'); },
   gymNow: () => { gymStamp(true); renderModal(); toast('Check-in time updated'); },
-  lsGo: a => { const v = a.dataset.v; if (v === 'gym') return A.gym(); if (v === 'autoSteps') return openModal('autoSteps'); if (v === 'moveCard' || v === 'recCard' || v === 'goalsCard') { S.quick = v; return openModal('quick'); } if (v === 'bpCard') { S.tab = 'body'; render(); const el = document.getElementById(v); if (el) el.scrollIntoView({block:'start'}); return; }
+  lsGo: a => { const v = a.dataset.v; if (v === 'supps') return openModal('supps'); if (v === 'gym') return A.gym(); if (v === 'autoSteps') return openModal('autoSteps'); if (v === 'moveCard' || v === 'recCard' || v === 'goalsCard') { S.quick = v; return openModal('quick'); } if (v === 'bpCard') { S.tab = 'body'; render(); const el = document.getElementById(v); if (el) el.scrollIntoView({block:'start'}); return; }
     if (v.endsWith('Card')) { const el = document.getElementById(v); if (el) el.scrollIntoView({behavior:'smooth', block:'start'}); return; } S.tab = v; render(); window.scrollTo(0,0); },
   tab: a => { S.tab = a.dataset.v; render(); window.scrollTo(0,0); },
   day: a => { const n = addDays(S.date, +a.dataset.v); if (n <= today()) { S.date = n; render(); } },
@@ -3303,6 +3337,11 @@ const A = {
   mealManual: () => { const j = S.mealJob; S.mealJob = null; openFood(j ? j.meal : guessMeal()); },
   insights: () => runInsights(),
   noop: () => {},
+  supps: () => openModal('supps'),
+  suppTick: a => { const x = supps().find(q => q.id === a.dataset.v); if (!x) return; const was = suppTaken(S.date).includes(x.id); suppToggle(x.id, S.date); if (!was) toast(`${x.name} taken ✓`); render(); if (S.modal === 'supps') renderModal(); },
+  suppQuick: a => { const q = SUPP_QUICK.find(z => z[0] === a.dataset.v); if (q) { suppAdd(q[0], q[1]); render(); renderModal(); } },
+  suppAddBtn: () => { const n = ($('#spName') || {}).value, ds = ($('#spDose') || {}).value; if (!String(n || '').trim()) return toast('Type the name.'); suppAdd(n, ds); render(); renderModal(); },
+  suppDel: a => { if (!armDelete(a, 'Tap again')) return; const st = settings(); put('settings', {...st, kind:'settings', supps:(st.supps || []).filter(x => x.id !== a.dataset.v)}); render(); renderModal(); },
   forecast: () => runForecast(),
   scoreCard: () => scMake(S.date),
   cardShare: async () => { const p = S.card; if (!p) return; const file = new File([p.blob], 'lightweight-scorecard.png', {type:'image/png'});
