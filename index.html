@@ -584,7 +584,7 @@ function startApp(session){
     for (const id in pending) { const j = pending[id]; if (j.op === 'set') m.set(id, j.data); else m.delete(id); }
     S.docs = m;
     const first = !S.loaded; S.loaded = true; clearTimeout(t); banner('');
-    if (first) { setTimeout(mergeDayDupes, 600); setTimeout(pauseOnce, 900); setTimeout(gutOnce, 1400); setTimeout(steps8kOnce, 1900); setTimeout(musicOnce, 2400); setTimeout(unmixOnce, 2900); setTimeout(suppOnce, 3300); }
+    if (first) { setTimeout(mergeDayDupes, 600); setTimeout(pauseOnce, 900); setTimeout(gutOnce, 1400); setTimeout(steps8kOnce, 1900); setTimeout(musicOnce, 2400); setTimeout(unmixOnce, 2900); setTimeout(suppOnce, 3300); setTimeout(noArmOnce, 3700); }
     if (first && !num((S.docs.get('settings') || {}).goalWeight) && !(S.docs.get('settings') || {}).intakeSkip) setTimeout(() => { if (!S.modal) openIntake(); }, 1200);
     if (first && S.pendingImport) setTimeout(() => openModal('importOld'), 300);
     scheduleRender(); scheduleCrewSync();
@@ -1211,7 +1211,7 @@ const LIB = {
   biceps:[['Bicep Curl','db'],['Barbell Curl','bar'],['EZ-Bar Curl','bar'],['Hammer Curl','db'],['Incline Dumbbell Curl','db'],['Concentration Curl','db'],['Preacher Curl','bar'],['Bicep Curl Machine','mach'],['Cable Curl','cable'],['Rope Hammer Curl','cable']],
   triceps:[['Tricep Pushdown','cable'],['Rope Pushdown','cable'],['Overhead Cable Extension','cable'],['Skull Crusher','bar'],['Close-Grip Bench Press','bar'],['Overhead Tricep Extension','db'],['Tricep Kickback','db'],['Tricep Extension Machine','mach'],['Tricep Dip Machine','mach'],['Dips','body'],['Bench Dip','body']],
   forearms:[['Wrist Curl','db'],['Reverse Wrist Curl','db'],['Reverse Curl','bar'],['Farmer Carry','db'],['Plate Pinch','plate'],['Dead Hang','body']],
-  abs:[['Crunch','body'],['Bicycle Crunch','body'],['Decline Sit-up','body'],['Plank','body'],['Side Plank','body'],['Hanging Leg Raise','body'],['Captain’s Chair Knee Raise','mach'],['Ab Crunch Machine','mach'],['Rotary Torso Machine','mach'],['Cable Crunch','cable'],['Cable Woodchopper','cable'],['Russian Twist','body'],['Ab Wheel','body']],
+  abs:[['Crunch','body'],['Bicycle Crunch','body'],['Lying Leg Raise','body'],['Reverse Crunch','body'],['Flutter Kick','body'],['Decline Sit-up','body'],['Plank','body'],['Side Plank','body'],['Hanging Leg Raise','body'],['Captain’s Chair Knee Raise','mach'],['Ab Crunch Machine','mach'],['Rotary Torso Machine','mach'],['Cable Crunch','cable'],['Cable Woodchopper','cable'],['Russian Twist','body'],['Ab Wheel','body']],
   legs:[['Squat','bar'],['Front Squat','bar'],['Smith Machine Squat','smith'],['Leg Press','mach'],['Hammer Strength Leg Press','plate'],['Hack Squat','plate'],['Pendulum Squat','plate'],['Leg Extension','mach'],['Goblet Squat','db'],['Lunge','db'],['Walking Lunge','db'],['Bulgarian Split Squat','db'],['Step-up','db']],
   glutes:[['Hip Thrust','bar'],['Smith Machine Hip Thrust','smith'],['Hip Thrust Machine','mach'],['Romanian Deadlift','bar'],['Sumo Deadlift','bar'],['Glute Bridge','body'],['Cable Kickback','cable'],['Glute Kickback Machine','mach'],['Hip Abduction Machine','mach'],['Hip Adduction Machine','mach']],
   hamstrings:[['Romanian Deadlift','bar'],['Deadlift','bar'],['Stiff-Leg Dumbbell Deadlift','db'],['Good Morning','bar'],['Lying Leg Curl','mach'],['Seated Leg Curl','mach'],['Standing Leg Curl','mach'],['Glute-Ham Raise','body'],['Back Extension','body']],
@@ -1255,7 +1255,7 @@ function insightData(){
   return {
     today:t,
     bodyFatFromScale:all('weight').filter(w => num(w.bf)).sort(byDate).slice(-10).map(w => ({date:w.date, bf:w.bf})),
-    goals:{inTheirOwnWords:st.myGoals || null, stepsPerDay:num(st.dailySteps) || null, bikeMinutesPerDay:num(st.bikeMin) || null, startWeight:st.startWeight, goalWeight:st.goalWeight, calories:st.calTarget, proteinG:st.proteinTarget, sleepHours:st.sleepTarget, foodsToAvoid:st.avoidFoods || null, perWeek:Object.fromEntries(WEEKLY.filter(([k]) => num(st[k])).map(([k,,l]) => [l, num(st[k])])), strengthGoals:(st.liftGoals || []).filter(g => !g.off).map(g => `${g.ex}: ${g.target} ${g.unit === 'day' ? 'reps a day' : g.unit === 'set' ? 'reps in 1 set' : 'lb'}`)},
+    goals:{inTheirOwnWords:st.myGoals || null, injuryOrLimits:st.limits || undefined, stepsPerDay:num(st.dailySteps) || null, bikeMinutesPerDay:num(st.bikeMin) || null, startWeight:st.startWeight, goalWeight:st.goalWeight, calories:st.calTarget, proteinG:st.proteinTarget, sleepHours:st.sleepTarget, foodsToAvoid:st.avoidFoods || null, perWeek:Object.fromEntries(WEEKLY.filter(([k]) => num(st[k])).map(([k,,l]) => [l, num(st[k])])), strengthGoals:(st.liftGoals || []).filter(g => !g.off).map(g => `${g.ex}: ${g.target} ${g.unit === 'day' ? 'reps a day' : g.unit === 'set' ? 'reps in 1 set' : 'lb'}`)},
     thisWeekSoFar:weekCounts(),
     loggingStreakDays:calcStreak(),
     supplementsLast14Days:supps().length ? suppStats(14) : undefined,
@@ -1310,7 +1310,7 @@ async function runDayReview(d){
   if (!S.sample || S.drBusy) return; S.drBusy = true; render();
   const prompt = `You are the coach inside a personal fitness app. Review ONE day for this person: ${d === today() ? 'today (the day may not be over; it is ' + new Date().toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}) + ' now)' : d}.
 Judge the day against their goals, especially goals.inTheirOwnWords (losing the gut and waist). Look at food vs calorie and protein targets, what they actually ate, the workout (what was done and what was skipped), steps, sleep and CPAP hours, recovery, weigh-in and waist. Anything not logged counts as not done. A recovering day is not a miss. Use last7DaysForContext only to compare with recent days.
-Plain, direct words for a regular person. Quote real numbers. Encouraging but honest. No medical advice, no extreme dieting. Never mention water, energy or mood.
+Plain, direct words for a regular person. Quote real numbers. Encouraging but honest. No medical advice, no extreme dieting. Never mention water, energy or mood. If goals.injuryOrLimits is set, respect it: never suggest, or count as missed, anything it rules out.
 Reply with JSON only, exactly: {"grade": "A, B, C, D or F for how well the day served their goals", "verdict": "one sentence on how the day went", "good": ["2-3 short wins with numbers"], "missed": ["1-3 short things missed or off target, with numbers"], "tomorrow": "one concrete thing to do tomorrow"}. Keep every item under 30 words.
 Data: ${JSON.stringify(dayReviewData(d))}`;
   try {
@@ -1730,7 +1730,7 @@ async function runForecast(){
   try {
     const r = await aiApi.json(`You are the coach inside a personal fitness app. Using this person's trends, predict where they are heading.
 "forecast" holds numbers the app already worked out from their logs (weight and waist trend per week, projected values, lift trends, 14-day habit averages against the 14 days before). "history" is their recent raw data. Their goals are in history.goals, especially goals.inTheirOwnWords.
-Be a realistic forecaster, not a cheerleader: very fast early weight loss slows down, new-routine strength gains slow after the first weeks, and a trend built on only a few data points is shaky (say so). Give dates and numbers. If a trend is heading the wrong way, say it plainly. Plain words for a regular person. No medical advice, no extreme dieting. Never mention water, energy or mood.
+Be a realistic forecaster, not a cheerleader: very fast early weight loss slows down, new-routine strength gains slow after the first weeks, and a trend built on only a few data points is shaky (say so). Give dates and numbers. If a trend is heading the wrong way, say it plainly. Plain words for a regular person. No medical advice, no extreme dieting. Never mention water, energy or mood. If goals.injuryOrLimits is set, respect it: never suggest, or count as missed, anything it rules out.
 Reply with JSON only, exactly: {"headline":"one sentence: where they'll be in about 8 weeks if nothing changes","predictions":["3 or 4 short predictions with numbers and dates, under 30 words each"],"risks":["1 or 2 things in the trends most likely to slow them down, with numbers"],"move":"the one change that would improve the forecast most, with a concrete number"}
 forecast: ${JSON.stringify(fcData())}
 history: ${JSON.stringify(insightData())}`);
@@ -1984,6 +1984,14 @@ MODALS.sick = () => {
 };
 /* ---------- workout plans (optional; each person adds their own) ---------- */
 const PLAN_TEMPLATES = [
+  {tid:'noarm', name:'Fat and gut burner', by:'No arms · easy on the shoulder', daily:'hit your steps · keep calories on target · nothing that hangs, pushes, pulls or leans on your arms', days:[
+    {lbl:'Mon', ex:[['Recumbent Bike',1,10,'10 min · easy warm-up, sit back, hands off the bars'],['Leg Press',4,12],['Leg Extension',3,15],['Seated Leg Curl',3,15],['Seated Calf Raise',3,15],['Lying Leg Raise',3,12,'3 sets × 12 · on the floor, arms relaxed at your sides'],['Crunch',3,20,'3 sets × 20 · hands across your chest'],['Treadmill',1,20,'20 min · incline walk, don’t hold the rails']]},
+    {lbl:'Tue', ex:[['Recumbent Bike',1,25,'25 min · 1 min hard, 2 min easy'],['Glute Bridge',3,15],['Reverse Crunch',3,15,'3 sets × 15 · arms relaxed at your sides'],['Flutter Kick',3,20],['Stair Climber',1,10,'10 min · steady, good hand only on the rail']]},
+    {lbl:'Wed', ex:[['Treadmill',1,40,'40 min · brisk incline walk, don’t hold the rails'],['Lying Leg Raise',3,12,'3 sets × 12 · arms relaxed at your sides'],['Crunch',3,20,'3 sets × 20 · hands across your chest']]},
+    {lbl:'Thu', ex:[['Recumbent Bike',1,10,'10 min · easy warm-up, sit back, hands off the bars'],['Leg Press',4,12],['Leg Extension',3,15],['Seated Leg Curl',3,15],['Seated Calf Raise',3,15],['Lying Leg Raise',3,12,'3 sets × 12 · on the floor, arms relaxed at your sides'],['Crunch',3,20,'3 sets × 20 · hands across your chest'],['Treadmill',1,20,'20 min · incline walk, don’t hold the rails']]},
+    {lbl:'Fri', ex:[['Recumbent Bike',1,25,'25 min · 1 min hard, 2 min easy'],['Glute Bridge',3,15],['Reverse Crunch',3,15,'3 sets × 15 · arms relaxed at your sides'],['Flutter Kick',3,20],['Stair Climber',1,10,'10 min · steady, good hand only on the rail']]},
+    {lbl:'Sat', ex:[['Treadmill',1,40,'40 min · brisk incline walk, don’t hold the rails'],['Lying Leg Raise',3,12,'3 sets × 12 · arms relaxed at your sides'],['Crunch',3,20,'3 sets × 20 · hands across your chest']]},
+  ]},
   {tid:'eight', name:'8-exercise split', by:'@soberfitness', daily:'10 min of leg raises every day · pull-ups toward your daily goal', days:[
     {lbl:'Mon', ex:[['Squat',4,5],['Bench Press',4,5],['Pull-up',4,'']]},
     {lbl:'Tue', ex:[['Deadlift',3,5],['Overhead Press',4,8],['Dips',3,''],['Barbell Row',4,8]]},
@@ -2333,6 +2341,14 @@ function unmixOnce(){
     const keep = (w.exercises || []).filter(e => { const m = (e.from || '').match(/ · (Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/); return !m || m[1] === wd || e.ticked || (e.sets || []).some(x => num(x.w) > 0 || num(x.r) > 0) && !e.goal; });
     if (keep.length && keep.length < (w.exercises || []).length) put(w.id, {...w, exercises:keep}); });
   put('settings', {...settings(), kind:'settings', mig_unmix1:true});
+}
+/* one-time: Kian (Dec 12) — left shoulder keeps dislocating: switch to the no-arms fat and gut burner only, pause arm goals */
+function noArmOnce(){
+  const st = settings(); if (st.mig_noarm1 || slugName(S.myName || '') !== 'kian' || !S.docs.has('settings')) return;
+  const arm = /pull|push|dip|press|curl|row|chin|bench|squat|deadlift|carry|swing/i;
+  put('settings', {...st, kind:'settings', plansBefore:st.plans || [], plans:[{tid:'noarm'}], liftGoals:(st.liftGoals || []).map(g => arm.test(g.ex || '') ? {...g, off:true} : g),
+    limits:'Left shoulder keeps dislocating. No exercises that use the arms or load the shoulders (no hanging, pushing, pulling, planks or carrying) until further notice.', mig_noarm1:true});
+  const w = dayWorkout(today()); if (w && (w.exercises || []).some(e => e.from && e.goal && !e.ticked)) { const keep = w.exercises.filter(e => !(e.from && e.goal && !e.ticked)); keep.length ? put(w.id, {...w, exercises:keep}) : del(w.id); }
 }
 function gutOnce(){
   const st = settings(); if (st.mig_gut1 || slugName(S.myName || '') !== 'kian' || !S.docs.has('settings')) return;
