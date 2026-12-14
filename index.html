@@ -79,7 +79,7 @@ button{font:inherit;cursor:pointer}
 .list .it{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
 .list .it:first-child{border-top:0}
 .it .main{flex:1;min-width:0}
-.it .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.it .nm.full{white-space:normal;overflow:visible;line-height:1.25}
 .it .sm{font-size:12.5px;color:var(--mu)}
 .x{background:none;border:0;color:var(--mu);font-size:13px;padding:6px 4px;white-space:nowrap}
 .pill{font-size:11.5px;background:#26310f;color:var(--ac);padding:3px 8px;border-radius:999px}
@@ -271,7 +271,7 @@ main > .card:not(.sb):not(.ai):nth-of-type(5n+5){--c:255,138,92}
 .eatleft div{background:var(--card2);border-radius:12px;padding:10px;text-align:center}
 .eatleft b{display:block;font-size:22px;font-weight:850}
 .eatleft span{font-size:12px;color:var(--mu)}
-.eattip{font-size:14px;margin:2px 0 6px;color:var(--tx)}
+.sgi{flex:none;width:64px;height:64px;border-radius:12px;overflow:hidden;background:var(--line)}.sgi img{width:100%;height:100%;object-fit:cover;display:block}.eattip{font-size:14px;margin:2px 0 6px;color:var(--tx)}
 .ate{padding:8px 12px;font-size:14px}
 .mtiles{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
 .mt{background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:7px 2px 6px;display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--tx);min-width:0;position:relative}
@@ -1960,11 +1960,28 @@ function eatNextCard(d, foods, tot, st){
     else if (tg && left > 0) h += `<div class="eattip">🎯 <b>${esc(slotName(tg.meal))}:</b> aim for about <b>${tg.p} g protein</b>${tg.meal === 'Snacks' ? `, up to ${fmt(tg.cal)} cal` : ` and ${fmt(tg.cal)} cal`}.${tg.meal === 'Snacks' ? ' Build it on high-protein yogurt or cottage cheese.' : tg.open.length > 1 ? ' That keeps you on track for ' + fmt(st.proteinTarget) + ' g today.' : ''}</div>`; }
   if (left <= 0) h += `<div class="note">You’ve hit today’s calories. If you’re still hungry, stick to veggies, water or plain protein like egg whites.</div>`;
   if (sg && sg.date === d && sg.items && sg.items.length) {
-    h += `${sg.tip ? `<div class="eattip">${esc(sg.tip)}</div>` : ''}<div class="list">${sg.items.map((it, i) => `<div class="it"><div class="main"><div class="nm"><b>${esc(it.name)}</b></div><div class="sm">${fmt(num(it.cal))} cal · ${fmt(num(it.p))} g protein${it.why ? ` · ${esc(it.why)}` : ''}</div></div><button class="btn2 ate" data-a="ateSugg" data-i="${i}">Ate it</button></div>`).join('')}</div>`;
+    h += `${sg.tip ? `<div class="eattip">${esc(sg.tip)}</div>` : ''}<div class="list">${sg.items.map((it, i) => `${it.slot && (!i || sg.items[i - 1].slot !== it.slot) ? `<div class="wsec" style="margin-top:${i ? 14 : 4}px">${esc(slotName(it.slot))}${sg.targets && sg.targets[it.slot] ? ` · about ${sg.targets[it.slot].p} g protein` : ''}</div>` : ''}<div class="it" style="align-items:flex-start">${it.img ? `<a class="sgi" href="${esc(it.src || it.img)}" target="_blank" rel="noopener"><img src="${esc(it.img)}" alt="" loading="lazy"></a>` : ''}<div class="main"><div class="nm full"><b>${esc(it.name)}</b></div><div class="sm">${fmt(num(it.cal))} cal · ${fmt(num(it.p))} g protein${it.why ? ` · ${esc(it.why)}` : ''}</div></div><button class="btn2 ate" data-a="ateSugg" data-i="${i}">Ate it</button></div>`).join('')}</div>${sg.items.some(it => it.img) ? `<div class="note">Example photos from Wikimedia Commons, to give you the idea. Tap one for its source and credit.</div>` : ''}`;
   }
   h += `<button class="btn full sec" data-a="suggest" ${S.suggBusy ? 'disabled' : ''}>${S.suggBusy ? 'Thinking…' : sg && sg.date === d ? (fresh ? '🔄 Other ideas' : '✨ Update ideas') : '✨ Tell me what to eat'}</button>
     <div class="note">Ideas to hit ${fmt(st.calTarget)} cal and ${fmt(st.proteinTarget)} g protein${num(st.goalWeight) ? `, on the way to ${st.goalWeight} lb` : ''}.${st.avoidFoods ? ` Skips: ${esc(st.avoidFoods)}.` : ' Set foods you don’t eat in ⚙️ settings.'}</div></div>`;
   return h;
+}
+/* example photos for the meal ideas: freely licensed pictures from Wikimedia Commons, linked back to their source page for credit */
+async function commonsPhoto(term){
+  S.imgCache = S.imgCache || {}; if (term in S.imgCache) return S.imgCache[term];
+  let out = null;
+  try { const r = await fetch('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=6&prop=imageinfo&iiprop=url%7Cmime&iiurlwidth=240&gsrsearch=' + encodeURIComponent(term + ' food filetype:bitmap')), j = await r.json();
+    const pg = Object.values((j.query && j.query.pages) || {}).sort((a, b) => (a.index || 0) - (b.index || 0)).map(x => (x.imageinfo || [])[0]).find(x => x && x.mime === 'image/jpeg' && x.thumburl);
+    if (pg) out = {img:pg.thumburl, src:pg.descriptionurl || pg.thumburl};
+  } catch(e) { console.error(e); return null; }
+  return S.imgCache[term] = out;
+}
+async function suggPhotos(){
+  const sg = S.docs.get('sugg'); if (!sg || !sg.items) return; const todo = sg.items.filter(it => it.photo && !it.img); if (!todo.length) return;
+  const got = await Promise.all(todo.map(it => commonsPhoto(it.photo)));
+  const cur = S.docs.get('sugg'); if (!cur || cur.date !== sg.date || cur.items.length !== sg.items.length) return;
+  let changed = false; const items = cur.items.map(it => { const k = todo.findIndex(t => t.name === it.name); if (k >= 0 && got[k] && !it.img) { changed = true; return {...it, ...got[k]}; } return it; });
+  if (changed) { put('sugg', {...cur, items}); render(); }
 }
 async function suggestFood(){
   if (S.suggBusy) return;
@@ -1982,12 +1999,18 @@ ${(() => { const tg = slotTarget(d, foods, tot, st); return stackDiet() ? `Eatin
 ` : ''}Foods they don't eat: ${st.avoidFoods || 'none listed'}. Never suggest those or anything containing them.
 Eaten in the last week (vary from these): ${recent.join(', ') || 'none'}.${avoidPrev.length ? ` Already suggested, give different ideas: ${avoidPrev.join(', ')}.` : ''}
 Give 3 realistic options a busy person could actually make or buy in Canada (home meals, grocery or common takeout), sized so the rest of the day still fits. Prioritize protein and fullness. If calories left are low, suggest light, high-protein options; never suggest skipping meals, crash dieting or going under about 1,500 calories for the day.
-Reply with JSON only: {"tip": "one short sentence about today's balance", "items": [{"name": "meal with rough portion, max 50 characters", "cal": integer, "p": integer grams protein, "c": integer, "f": integer, "why": "max 6 words"}]}`;
+Reply with JSON only: {"tip": "one short sentence about today's balance", "items": [{"name": "the full meal with rough portions, max 90 characters", "cal": integer, "p": integer grams protein, "c": integer, "f": integer, "why": "max 6 words", "photo": "the main dish in 2 or 3 plain words, for a photo search"}]}`;
+  const tg0 = slotTarget(d, foods, tot, st), slots = tg0 ? tg0.open : null, targets = {};
+  if (slots) { const wsum = slots.reduce((a, m) => a + SLOT_W[m], 0), pL = tg0.p / (SLOT_W[tg0.meal] / wsum), cL = tg0.cal / (SLOT_W[tg0.meal] / wsum); slots.forEach(m => targets[m] = {p:Math.round(pL * SLOT_W[m] / wsum / 5) * 5, cal:Math.round(cL * SLOT_W[m] / wsum / 50) * 50}); }
+  const prompt2 = slots ? prompt.slice(0, prompt.lastIndexOf('Give 3 realistic options')) + `They still have these to eat today, in this order: ${slots.map(m => `${slotName(m)} (about ${targets[m].p} g protein, ${m === 'Snacks' ? 'up to ' : 'about '}${targets[m].cal} calories)`).join('; ')}. Together they must reach the protein and calories left for today.
+Give ${slots.length > 2 ? 2 : 3} realistic options for EACH of them, that a busy person could actually make or buy in Canada. Every Evening snack option must be built on high-protein yogurt (Greek or skyr) or cottage cheese. Never suggest crash dieting.
+Reply with JSON only: {"tip": "one short sentence about today's balance", ${slots.map(m => `"${m}": [{"name": "the full meal with rough portions, max 90 characters", "cal": integer, "p": integer grams protein, "c": integer, "f": integer, "why": "max 6 words", "photo": "the main dish in 2 or 3 plain words, for a photo search"}]`).join(', ')}}` : prompt;
   try {
-    const r = await aiApi.json(prompt);
-    const items = (Array.isArray(r && r.items) ? r.items : []).slice(0, 4).map(i => ({name:String(i.name || '').slice(0, 60), cal:Math.round(num(i.cal)), p:Math.round(num(i.p)), c:Math.round(num(i.c)), f:Math.round(num(i.f)), why:String(i.why || '').slice(0, 50)})).filter(i => i.name);
+    const r0 = await aiApi.json(prompt2), r = slots && r0 ? {tip:r0.tip, items:slots.flatMap(m => (Array.isArray(r0[m]) ? r0[m] : []).slice(0, 3).map(i => ({...i, slot:m})))} : r0;
+    const items = (Array.isArray(r && r.items) ? r.items : []).slice(0, slots ? 9 : 4).map(i => ({...(i.slot ? {slot:i.slot} : {}), name:String(i.name || '').slice(0, 110), cal:Math.round(num(i.cal)), p:Math.round(num(i.p)), c:Math.round(num(i.c)), f:Math.round(num(i.f)), why:String(i.why || '').slice(0, 50), photo:String(i.photo || '').replace(/[^\w\s'-]/g, ' ').trim().slice(0, 40)})).filter(i => i.name);
     if (!items.length) throw new Error('empty');
-    put('sugg', {kind:'sugg', date:d, meal, eaten:foods.length, tip:String((r && r.tip) || '').slice(0, 160), items});
+    put('sugg', {kind:'sugg', date:d, meal, eaten:foods.length, tip:String((r && r.tip) || '').slice(0, 160), items, ...(slots ? {targets} : {})});
+    suggPhotos();
   } catch(e) { console.error(e); toast('Couldn’t get ideas right now — try again.'); }
   S.suggBusy = false; render();
 }
@@ -3429,7 +3452,7 @@ const A = {
   recAdd: a => { const k = S.recPick; if (!k) return; const d = dayDoc(S.date); d.rec = [...(d.rec || []), {t:k, m:+a.dataset.v, ts:Date.now()}]; put('d_'+S.date, d); S.recPick = null; const R = REC.find(x => x[0] === k); toast(`${R[1]} ${R[2]} logged — ${a.dataset.v} min`); },
   recRm: a => { const d = dayDoc(S.date); d.rec = (d.rec || []).filter((_, i) => i !== +a.dataset.i); put('d_'+S.date, d); },
   suggest: () => suggestFood(),
-  ateSugg: a => { const sg = S.docs.get('sugg'), it = sg && sg.items[+a.dataset.i]; if (!it) return; put('f_' + uid36(), {kind:'food', date:S.date, meal:sg.meal, name:it.name, cal:it.cal, p:it.p, c:it.c, f:it.f, ts:Date.now()}); toast(`Added to ${sg.meal}`); },
+  ateSugg: a => { const sg = S.docs.get('sugg'), it = sg && sg.items[+a.dataset.i]; if (!it) return; const ml = it.slot || sg.meal; put('f_' + uid36(), {kind:'food', date:S.date, meal:ml, name:it.name, cal:it.cal, p:it.p, c:it.c, f:it.f, ts:Date.now()}); toast(`Added to ${slotName(ml)}`); },
   foodDay: a => { S.date = a.dataset.v; render(); window.scrollTo(0, 0); },
   balSpan: a => { S.balSpan = +a.dataset.v; render(); },
   calMonth: a => { S.calMonth = a.dataset.v; render(); },
