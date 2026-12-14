@@ -584,7 +584,7 @@ function startApp(session){
     for (const id in pending) { const j = pending[id]; if (j.op === 'set') m.set(id, j.data); else m.delete(id); }
     S.docs = m;
     const first = !S.loaded; S.loaded = true; clearTimeout(t); banner('');
-    if (first) { setTimeout(mergeDayDupes, 600); setTimeout(pauseOnce, 900); setTimeout(gutOnce, 1400); setTimeout(steps8kOnce, 1900); setTimeout(musicOnce, 2400); setTimeout(unmixOnce, 2900); setTimeout(suppOnce, 3300); setTimeout(noArmOnce, 3700); setTimeout(suppProtOnce, 4100); }
+    if (first) { setTimeout(mergeDayDupes, 600); setTimeout(pauseOnce, 900); setTimeout(gutOnce, 1400); setTimeout(steps8kOnce, 1900); setTimeout(musicOnce, 2400); setTimeout(unmixOnce, 2900); setTimeout(suppOnce, 3300); setTimeout(noArmOnce, 3700); setTimeout(suppProtOnce, 4100); setTimeout(stackOnce, 4500); }
     if (first && !num((S.docs.get('settings') || {}).goalWeight) && !(S.docs.get('settings') || {}).intakeSkip) setTimeout(() => { if (!S.modal) openIntake(); }, 1200);
     if (first && S.pendingImport) setTimeout(() => openModal('importOld'), 300);
     scheduleRender(); scheduleCrewSync();
@@ -1255,7 +1255,7 @@ function insightData(){
   return {
     today:t,
     bodyFatFromScale:all('weight').filter(w => num(w.bf)).sort(byDate).slice(-10).map(w => ({date:w.date, bf:w.bf})),
-    goals:{inTheirOwnWords:st.myGoals || null, injuryOrLimits:st.limits || undefined, stepsPerDay:num(st.dailySteps) || null, bikeMinutesPerDay:num(st.bikeMin) || null, startWeight:st.startWeight, goalWeight:st.goalWeight, calories:st.calTarget, proteinG:st.proteinTarget, sleepHours:st.sleepTarget, foodsToAvoid:st.avoidFoods || null, perWeek:Object.fromEntries(WEEKLY.filter(([k]) => num(st[k])).map(([k,,l]) => [l, num(st[k])])), strengthGoals:(st.liftGoals || []).filter(g => !g.off).map(g => `${g.ex}: ${g.target} ${g.unit === 'day' ? 'reps a day' : g.unit === 'set' ? 'reps in 1 set' : 'lb'}`)},
+    goals:{inTheirOwnWords:st.myGoals || null, injuryOrLimits:st.limits || undefined, eatingPattern:st.diet === 'stack' ? 'By choice: breakfast is only protein powder, creatine and glutamine in water, sometimes a banana. Then two meals and one evening snack built on high-protein yogurt or cottage cheese. Judge the day on total protein and calories; never flag the light breakfast or suggest a bigger one.' : undefined, stepsPerDay:num(st.dailySteps) || null, bikeMinutesPerDay:num(st.bikeMin) || null, startWeight:st.startWeight, goalWeight:st.goalWeight, calories:st.calTarget, proteinG:st.proteinTarget, sleepHours:st.sleepTarget, foodsToAvoid:st.avoidFoods || null, perWeek:Object.fromEntries(WEEKLY.filter(([k]) => num(st[k])).map(([k,,l]) => [l, num(st[k])])), strengthGoals:(st.liftGoals || []).filter(g => !g.off).map(g => `${g.ex}: ${g.target} ${g.unit === 'day' ? 'reps a day' : g.unit === 'set' ? 'reps in 1 set' : 'lb'}`)},
     thisWeekSoFar:weekCounts(),
     loggingStreakDays:calcStreak(),
     supplementsLast14Days:supps().length ? suppStats(14) : undefined,
@@ -1509,8 +1509,10 @@ async function wpBuild(){
   all('food').filter(f => f.date >= cut && f.name).forEach(f => { const k = String(f.name).toLowerCase().slice(0, 50); seen.set(k, (seen.get(k) || 0) + 1); });
   const eats = [...seen.entries()].sort((a, b) => b[1] - a[1]).slice(0, 20).map(e => e[0]);
   const q = x => JSON.stringify(String(x || '').slice(0, 400));
+  const stk = stackDiet(), bf = stk ? stackBreakfast(true) : {p:0, cal:0}, calT = Math.round((num(st.calTarget) - bf.cal) / 50) * 50, pT = Math.round(num(st.proteinTarget) - bf.p);
   const base = `You are the nutrition coach inside a fitness app.
-Daily targets: ${st.calTarget} calories (stay within 100 under, never over) and at least ${st.proteinTarget} g protein. Aim for 30 g or more of fibre a day. Breakfast + lunch + dinner + snack must add up to these daily targets.
+${stk ? `This person has NO breakfast meal: every morning they have protein powder, creatine and glutamine in water with a banana (${bf.cal} calories, ${bf.p} g protein, already counted). Never question this. Leave "Breakfast" as an empty object {} in your reply.
+The rest of the day is exactly two meals (Lunch and Dinner) and one evening snack (Snacks). Together those three must add up to ${calT} calories (within 100 under, never over) and at least ${pT} g protein. Lunch and Dinner carry most of it: about ${Math.round(pT * .41 / 5) * 5} g protein and about ${Math.round(calT * .41 / 50) * 50} calories each. The evening snack is about ${Math.round(pT * .18 / 5) * 5} g protein and MUST be built on high-protein yogurt (Greek or skyr) or cottage cheese. Aim for 30 g or more of fibre a day.` : `Daily targets: ${st.calTarget} calories (stay within 100 under, never over) and at least ${st.proteinTarget} g protein. Aim for 30 g or more of fibre a day. Breakfast + lunch + dinner + snack must add up to these daily targets.`}
 Their goals in their own words: ${q(st.myGoals || 'get leaner and fitter')}
 Foods they do not eat (never include): ${q(st.avoidFoods || 'none')}
 Foods they have eaten lately (build mostly around this kind of food so it feels normal, but fix the portions): ${q(eats.join('; '))}
@@ -1534,8 +1536,9 @@ Reply with JSON only, nothing else: {"Breakfast":{},"Lunch":{},"Dinner":{},"Snac
     const B = meals(rB && rB.meals); let sun = meals(rS);
     if (Object.keys(B).length < 3) throw new Error('second batch came back incomplete');
     if (Object.keys(sun).length < 3) sun = B;
+    if (stk) [A, B, sun].forEach(o => delete o.Breakfast);
     const days = {Sun:sun}; WP_PREPS[0].days.forEach(d => days[d] = A); WP_PREPS[1].days.forEach(d => days[d] = B);
-    put('weekplan', {kind:'weekplan', days, cal:st.calTarget, protein:st.proteinTarget, preps:[{...WP_PREPS[0], cook:arr(rA.cook, 8, 160), shop:arr(rA.shop, 16, 80)}, {...WP_PREPS[1], cook:arr(rB.cook, 8, 160), shop:arr(rB.shop, 16, 80)}], tips:arr(rS && rS.tips, 3, 200), ts:Date.now()});
+    put('weekplan', {kind:'weekplan', days, cal:st.calTarget, protein:st.proteinTarget, stack:stk || undefined, preps:[{...WP_PREPS[0], cook:arr(rA.cook, 8, 160), shop:arr(rA.shop, 16, 80)}, {...WP_PREPS[1], cook:arr(rB.cook, 8, 160), shop:arr(rB.shop, 16, 80)}], tips:arr(rS && rS.tips, 3, 200), ts:Date.now()});
     toast('Your meal prep plan is ready 🍽️');
   } catch(e) { toast('Couldn’t build the meal plan. ' + String((e && e.message) || 'error').slice(0, 220), 9000); }
   S.wpBusy = false; render(); if (S.modal) renderModal();
@@ -1544,7 +1547,7 @@ const wpSpan = pr => `${DAYFULL[pr.days[0]]} to ${DAYFULL[pr.days[pr.days.length
 function wpPrepHtml(pr, w){
   const day = w.days[pr.days[0]] || {};
   return `<div class="wpday"><div class="gst"><b>🍳 Cook ${DAYFULL[pr.on]}${pr.on === 'Wed' ? ' evening' : ''}</b><span>for ${wpSpan(pr)}</span></div>
-    ${MEALS.map(m => day[m] ? `<div class="wprow"><div class="wpm"><div class="wpl">${m} × ${pr.days.length}</div><div class="wpn">${esc(day[m].name)}</div><div class="wps">${fmt(day[m].cal)} cal · ${day[m].p} g protein each</div></div></div>` : '').join('')}
+    ${MEALS.map(m => day[m] ? `<div class="wprow"><div class="wpm"><div class="wpl">${esc(slotName(m))} × ${pr.days.length}</div><div class="wpn">${esc(day[m].name)}</div><div class="wps">${fmt(day[m].cal)} cal · ${day[m].p} g protein each</div></div></div>` : '').join('')}
     ${(pr.cook || []).length ? `<label class="f sec">How to cook it</label>${pr.cook.map((x, i) => `<div class="insi">${i + 1}. ${esc(x)}</div>`).join('')}` : ''}
     ${(pr.shop || []).length ? `<label class="f sec">🛒 Shopping list</label>${pr.shop.map(x => `<div class="wps" style="padding:3px 0;font-size:14.5px;color:var(--tx)">• ${esc(x)}</div>`).join('')}` : ''}</div>`;
 }
@@ -1563,7 +1566,7 @@ function wpNext(d){
 function wpRows(d, dn, canLog){
   const w = wpPlan(), day = (w && w.days[dn]) || {}, have = canLog ? new Set(all('food').filter(f => f.date === d).map(f => f.meal || 'Snacks')) : new Set(), nx = canLog ? wpNext(d) : null;
   return MEALS.map(m => { const x = day[m]; if (!x) return ''; const done = have.has(m), isNext = m === nx;
-    return `<div class="wprow ${done ? 'done' : ''} ${isNext ? 'next' : ''}"><div class="wpm"><div class="wpl">${done ? '✓ ' : ''}${m}${isNext ? ' · next' : ''}</div><div class="wpn">${esc(x.name)}</div><div class="wps">${fmt(x.cal)} cal · ${x.p} g protein${num(x.fib) ? ` · ${x.fib} g fibre` : ''}</div></div>${canLog && !done ? `<button class="${isNext ? 'btn' : 'btn2'}" data-a="wpAte" data-m="${m}" data-dn="${dn}">Ate it</button>` : ''}</div>`; }).join('');
+    return `<div class="wprow ${done ? 'done' : ''} ${isNext ? 'next' : ''}"><div class="wpm"><div class="wpl">${done ? '✓ ' : ''}${esc(slotName(m))}${isNext ? ' · next' : ''}</div><div class="wpn">${esc(x.name)}</div><div class="wps">${fmt(x.cal)} cal · ${x.p} g protein${num(x.fib) ? ` · ${x.fib} g fibre` : ''}</div></div>${canLog && !done ? `<button class="${isNext ? 'btn' : 'btn2'}" data-a="wpAte" data-m="${m}" data-dn="${dn}">Ate it</button>` : ''}</div>`; }).join('');
 }
 function weekPlanMealCard(d, compact){
   if (!S.sample) return '';
@@ -1572,10 +1575,10 @@ function weekPlanMealCard(d, compact){
     <button class="btn full sec" data-a="wpBuild" ${S.wpBusy ? 'disabled' : ''}>${S.wpBusy ? '<span class="spin"></span> Building your week…' : '✨ Build my meal plan'}</button></div>`;
   const dn = wpDay(d), day = w.days[dn] || {}, t = wpTot(day), isToday = d === today();
   if (compact) { const nx = wpNext(d), pn = wpPrepNote(d); if (!nx) return pn ? `<div class="card">${pn}</div>` : ''; const x = day[nx];
-    return `<div class="card"><div class="ch"><h3>🍽️ Next meal · ${nx}</h3><button class="btn2" style="padding:6px 11px" data-a="wpOpen">Week</button></div>${wpPrepNote(d)}
+    return `<div class="card"><div class="ch"><h3>🍽️ Next · ${esc(slotName(nx))}</h3><button class="btn2" style="padding:6px 11px" data-a="wpOpen">Week</button></div>${wpPrepNote(d)}
       <div class="wprow next" style="border:0;padding-top:0"><div class="wpm"><div class="wpn">${esc(x.name)}</div><div class="wps">${fmt(x.cal)} cal · ${x.p} g protein</div></div><button class="btn" data-a="wpAte" data-m="${nx}" data-dn="${dn}">Ate it</button></div></div>`; }
   return `<div class="card"><div class="ch"><h3>🗓️ ${isToday ? 'Today’s meals' : DAYFULL[dn] + '’s meals'}</h3><button class="btn2" style="padding:6px 11px" data-a="wpOpen">Whole week</button></div>
-    ${wpPrepNote(d)}${wpRows(d, dn, isToday)}<div class="note">Plan for the day: ${fmt(t.cal)} cal · ${t.p} g protein${t.fib ? ` · ${t.fib} g fibre` : ''}. Ate something else? Just log it the normal way.</div></div>`;
+    ${wpPrepNote(d)}${wpRows(d, dn, isToday)}<div class="note">Plan for the day: ${fmt(t.cal)} cal · ${t.p} g protein${t.fib ? ` · ${t.fib} g fibre` : ''}${w.stack ? ', on top of your morning stack' : ''}. Ate something else? Just log it the normal way.</div></div>`;
 }
 const wpModalFn = () => {
   const w = wpPlan(); if (!w) return '';
@@ -1775,7 +1778,7 @@ const supps = () => (settings().supps || []).filter(x => x && x.id && x.name);
 const suppTaken = d => ((S.docs.get('d_' + d) || {}).supp || []).filter(id => supps().some(x => x.id === id));
 const suppFoodId = (id, d) => `f_supp_${id}_${d}`;
 function suppToggle(id, d){ const x = dayDoc(d), cur = new Set(x.supp || []), sp = supps().find(q => q.id === id), fid = suppFoodId(id, d); cur.has(id) ? cur.delete(id) : cur.add(id); x.supp = [...cur]; put('d_' + d, x);
-  if (sp && num(sp.p) > 0) { if (cur.has(id)) { const ts = d === today() ? Date.now() : parseYmd(d).getTime() + 12 * 36e5; put(fid, {kind:'food', date:d, meal:'Snacks', name:`${sp.name}${sp.dose ? ' · ' + sp.dose : ''}`, cal:num(sp.cal) || Math.round(num(sp.p) * 4), p:num(sp.p), c:0, f:0, ts, src:'supp'}); } else if (S.docs.has(fid)) del(fid); } }
+  if (sp && num(sp.p) > 0) { if (cur.has(id)) { const ts = d === today() ? Date.now() : parseYmd(d).getTime() + 12 * 36e5; put(fid, {kind:'food', date:d, meal:stackDiet() ? 'Breakfast' : 'Snacks', name:`${sp.name}${sp.dose ? ' · ' + sp.dose : ''}`, cal:num(sp.cal) || Math.round(num(sp.p) * 4), p:num(sp.p), c:0, f:0, ts, src:'supp'}); } else if (S.docs.has(fid)) del(fid); } }
 function suppAdd(name, dose, prot){ name = String(name || '').trim().slice(0, 40); if (!name) return toast('Type the name.'); const st = settings(), list = st.supps || [];
   if (list.some(x => x.name.toLowerCase() === name.toLowerCase())) return toast('That one is already on your list.');
   put('settings', {...st, kind:'settings', supps:[...list, {id:uid36(), name, dose:String(dose || '').trim().slice(0, 20), ...(num(prot) > 0 ? {p:Math.min(100, Math.round(num(prot))), cal:Math.round(num(prot) * 4.1 / 5) * 5} : {})}]}); }
@@ -1887,6 +1890,28 @@ function exInfoHtml(name, note){
 const exInfoModalFn = () => { const x = S.xi; if (!x) return '';
   return `<div class="sh"><div><div class="wsub">How to do it</div><b>${esc(x.name)}</b></div><button class="btn" data-a="${x.back ? 'exInfoBack' : 'closeModal'}">${x.back ? 'Back' : 'Done'}</button></div>${exInfoHtml(x.name, x.note)}`; };
 const exRowHtml = e => `<div class="xir" data-a="exInfo" data-v="${esc(e[0])}" data-n="${esc(e[3] || '')}"><span>${esc(e[0])} <i>ⓘ</i></span><em>${esc(gt(e))}</em></div>`;
+/* ---------- "stack" eating pattern: supplements (and maybe a banana) for breakfast, two meals, one evening snack ---------- */
+const stackDiet = () => settings().diet === 'stack';
+const SLOT_W = {Lunch:.41, Dinner:.41, Snacks:.18};
+const slotName = m => stackDiet() ? ({Lunch:'Meal 1', Dinner:'Meal 2', Snacks:'Evening snack'}[m] || m) : m;
+const BANANA = {name:'Banana', cal:105, p:1, c:27, f:0};
+/* what the supplement breakfast adds up to (protein powder, plus the banana) */
+function stackBreakfast(banana){ const sp = supps().filter(x => num(x.p) > 0); return {p:sp.reduce((a, x) => a + num(x.p), 0) + (banana ? BANANA.p : 0), cal:sp.reduce((a, x) => a + (num(x.cal) || num(x.p) * 4), 0) + (banana ? BANANA.cal : 0)}; }
+/* what the next meal has to carry so the day still lands on target: whatever is left, shared between the meals still to come */
+function slotTarget(d, foods, tot, st){
+  if (!stackDiet()) return null;
+  const have = new Set(foods.map(f => f.meal || 'Snacks')), sk = skipsOf(d), open = ['Lunch','Dinner','Snacks'].filter(m => !have.has(m) && !sk.includes(m)); if (!open.length) return null;
+  const bf = have.has('Breakfast') || sk.includes('Breakfast') || (d === today() && new Date().getHours() >= 12) ? {p:0, cal:0} : stackBreakfast(false);
+  const pLeft = Math.max(0, num(st.proteinTarget) - tot.p - bf.p), cLeft = Math.max(0, num(st.calTarget) - tot.cal - bf.cal), share = SLOT_W[open[0]] / open.reduce((a, m) => a + SLOT_W[m], 0);
+  return {meal:open[0], p:Math.round(pLeft * share / 5) * 5, cal:Math.round(cLeft * share / 50) * 50, open};
+}
+function stackGo(d){ const left = supps().filter(x => !suppTaken(d).includes(x.id)); left.forEach(x => suppToggle(x.id, d)); toast(left.length ? 'Morning stack done ☀️' : 'Already taken'); }
+/* one-time: Kian (Dec 14) — breakfast is now the supplement stack; two meals and an evening snack after it */
+function stackOnce(){
+  const st = settings(); if (st.mig_stack1 || slugName(S.myName || '') !== 'kian' || !S.docs.has('settings')) return;
+  put('settings', {...st, kind:'settings', diet:'stack', mig_stack1:true});
+  all('food').filter(f => f.date === today() && f.src === 'supp' && f.meal !== 'Breakfast').forEach(f => put(f.id, {...f, meal:'Breakfast'}));
+}
 function insightCard(){
   const r = S.docs.get('insight');
   const sec = (title, items, color) => items && items.length ? `<div class="sec"><label class="f" style="color:${color}">${title}</label>${items.map(x => `<div class="insi">${esc(x)}</div>`).join('')}</div>` : '';
@@ -1916,6 +1941,7 @@ function setQuick(i, k, val){
 function nextMeal(d, foods){
   if (d !== today()) return 'Snacks';
   const have = new Set(foods.map(f => f.meal)), h = new Date().getHours();
+  if (stackDiet()) { if (h < 11 && !have.has('Breakfast')) return 'Breakfast'; const sk = skipsOf(d); return ['Lunch','Dinner'].find(m => !have.has(m) && !sk.includes(m)) || 'Snacks'; }
   if (h < 11 && !have.has('Breakfast')) return 'Breakfast';
   if (h < 16 && !have.has('Lunch')) return 'Lunch';
   if (h < 21 && !have.has('Dinner')) return 'Dinner';
@@ -1924,8 +1950,11 @@ function nextMeal(d, foods){
 function eatNextCard(d, foods, tot, st){
   const meal = nextMeal(d, foods), left = Math.round(st.calTarget - tot.cal), pLeft = Math.max(0, Math.round(st.proteinTarget - tot.p));
   const sg = S.docs.get('sugg'), fresh = sg && sg.date === d && sg.meal === meal && sg.eaten === foods.length;
-  let h = `<div class="card"><div class="ch"><h3>What to eat next</h3><span class="mu">${esc(meal)}</span></div>
+  let h = `<div class="card"><div class="ch"><h3>What to eat next</h3><span class="mu">${esc(slotName(meal))}</span></div>
     <div class="eatleft"><div><b>${left > 0 ? fmt(left) : 0}</b><span>cal left</span></div><div><b>${fmt(pLeft)} g</b><span>protein to go</span></div></div>`;
+  { const tg = slotTarget(d, foods, tot, st);
+    if (stackDiet() && meal === 'Breakfast') h += `<div class="eattip">☀️ Breakfast is your morning stack: protein, creatine and glutamine, plus a banana if you want one.</div>`;
+    else if (tg && left > 0) h += `<div class="eattip">🎯 <b>${esc(slotName(tg.meal))}:</b> aim for about <b>${tg.p} g protein</b>${tg.meal === 'Snacks' ? `, up to ${fmt(tg.cal)} cal` : ` and ${fmt(tg.cal)} cal`}.${tg.meal === 'Snacks' ? ' Build it on high-protein yogurt or cottage cheese.' : tg.open.length > 1 ? ' That keeps you on track for ' + fmt(st.proteinTarget) + ' g today.' : ''}</div>`; }
   if (left <= 0) h += `<div class="note">You’ve hit today’s calories. If you’re still hungry, stick to veggies, water or plain protein like egg whites.</div>`;
   if (sg && sg.date === d && sg.items && sg.items.length) {
     h += `${sg.tip ? `<div class="eattip">${esc(sg.tip)}</div>` : ''}<div class="list">${sg.items.map((it, i) => `<div class="it"><div class="main"><div class="nm"><b>${esc(it.name)}</b></div><div class="sm">${fmt(num(it.cal))} cal · ${fmt(num(it.p))} g protein${it.why ? ` · ${esc(it.why)}` : ''}</div></div><button class="btn2 ate" data-a="ateSugg" data-i="${i}">Ate it</button></div>`).join('')}</div>`;
@@ -1945,7 +1974,8 @@ async function suggestFood(){
 Current weight: ${lw ? lw.lbs + ' lb' : 'unknown'}. Goal weight: ${num(st.goalWeight) ? st.goalWeight + ' lb' : 'not set (aim for steady, healthy loss)'}. Daily target: ${st.calTarget} calories and ${st.proteinTarget} g protein.
 Eaten so far today: ${foods.length ? foods.map(f => `${f.meal}: ${f.name} (${Math.round(num(f.cal))} cal, ${Math.round(num(f.p))} g protein)`).join('; ') : 'nothing yet'}.
 Left for today: ${left} calories, ${pLeft} g protein. Next meal: ${meal}. Local time: ${nowHM()}.
-${st.myGoals ? `Their goals in their own words: "${String(st.myGoals).slice(0, 500)}". Pick meals that help with these.
+${(() => { const tg = slotTarget(d, foods, tot, st); return stackDiet() ? `Eating pattern (their own choice, never question it or suggest a bigger breakfast): breakfast is only protein powder, creatine and glutamine in water, sometimes a banana. After that, exactly two meals and one evening snack.${tg ? ` This is their ${slotName(tg.meal)}: every option must have about ${tg.p} g protein and about ${tg.cal} calories.${tg.meal === 'Snacks' ? ' The evening snack must be built on high-protein yogurt (Greek or skyr) or cottage cheese.' : ''}` : ''}
+` : ''; })()}${st.myGoals ? `Their goals in their own words: "${String(st.myGoals).slice(0, 500)}". Pick meals that help with these.
 ` : ''}Foods they don't eat: ${st.avoidFoods || 'none listed'}. Never suggest those or anything containing them.
 Eaten in the last week (vary from these): ${recent.join(', ') || 'none'}.${avoidPrev.length ? ` Already suggested, give different ideas: ${avoidPrev.join(', ')}.` : ''}
 Give 3 realistic options a busy person could actually make or buy in Canada (home meals, grocery or common takeout), sized so the rest of the day still fits. Prioritize protein and fullness. If calories left are low, suggest light, high-protein options; never suggest skipping meals, crash dieting or going under about 1,500 calories for the day.
@@ -2193,10 +2223,14 @@ function todayDone(d){
   if (stot) add('Sleep', sl && sl.cpap ? 'From CPAP' : napMin(d) ? `incl. ${minTxt(napMin(d))} nap` : '', `${round(stot, 1)} hrs`, 'body', 'sleep'); else need('😴', 'Sleep', 'body');
   const foods = all('food').filter(f => f.date === d), skip = day.skip || [];
   MEALS.forEach(m => { const fs = foods.filter(f => f.meal === m);
-    if (fs.length) add(m, fs.map(f => f.name).join(', ').slice(0, 44), `${fmt(sumFood(fs).cal)} cal`, 'food', 'meal:' + m);
-    else if (skip.includes(m)) add(m, 'Skipped', '—', 'food', 'meal:' + m); else if (m !== 'Snacks') need(m === 'Breakfast' ? '🍳' : m === 'Lunch' ? '🥪' : '🍽️', m, 'food'); });
+    if (fs.length) add(slotName(m), fs.map(f => f.name).join(', ').slice(0, 44), `${fmt(sumFood(fs).cal)} cal`, 'food', 'meal:' + m);
+    else if (skip.includes(m)) add(slotName(m), 'Skipped', '—', 'food', 'meal:' + m);
+    else if (stackDiet()) { if (m === 'Breakfast') { if (!supps().some(x => num(x.p) > 0)) need('🍳', m, 'food'); } else need(m === 'Lunch' ? '🥪' : m === 'Dinner' ? '🍽️' : '🥣', slotName(m), 'food'); }
+    else if (m !== 'Snacks') need(m === 'Breakfast' ? '🍳' : m === 'Lunch' ? '🥪' : '🍽️', m, 'food'); });
   { const sl2 = supps(), tk = suppTaken(d); if (tk.length) add('Supplements', sl2.filter(x => tk.includes(x.id)).map(x => x.name).join(', ').slice(0, 44), tk.length === sl2.length ? '✓' : `${tk.length} of ${sl2.length}`, 'supps', 'supp');
-    sl2.filter(x => !tk.includes(x.id)).forEach(x => todo.push({ic:'💊', l:x.name, tab:x.id, act:'suppTick'})); }
+    const lf = sl2.filter(x => !tk.includes(x.id));
+    if (stackDiet() && lf.length > 1) todo.unshift({ic:'☀️', l:'Morning stack', tab:'', act:'stackGo'}); else lf.forEach(x => todo.push({ic:'💊', l:x.name, tab:x.id, act:'suppTick'}));
+    if (stackDiet() && d === today() && !all('food').some(f => f.date === d && (/banana/i.test(f.name || '') || f.meal === 'Lunch'))) todo.splice(lf.length > 1 ? 1 : 0, 0, {ic:'🍌', l:'Banana', tab:'', act:'bananaGo'}); }
   const wo0 = dayWorkout(d), wo = wo0 && ((day.off || sick) && !woReal(wo0) ? null : wo0);
   if (wo && (wo.exercises || []).length) { const mins = woMins(wo), any = wo.exercises.some(e => e.ticked);
     woGroups(wo).forEach((g, gi) => { const n = g.items.filter(x => x.ex.ticked).length, logged = g.items.some(x => exCounts(x.ex) && (x.ex.sets || []).some(s => num(s.w) > 0 || num(s.r) > 0));
@@ -3444,6 +3478,8 @@ const A = {
   mealManual: () => { const j = S.mealJob; S.mealJob = null; openFood(j ? j.meal : guessMeal()); },
   insights: () => runInsights(),
   noop: () => {},
+  stackGo: () => { stackGo(S.date); render(); },
+  bananaGo: () => { put('f_' + uid36(), {kind:'food', date:S.date, meal:stackDiet() ? 'Breakfast' : 'Snacks', ...BANANA, ts:Date.now()}); toast('Banana logged 🍌'); render(); },
   exInfo: a => { S.xiFail = null; S.xi = {name:a.dataset.v, note:/·/.test(a.dataset.n || '') ? a.dataset.n : '', back:S.modal === 'planPeek' ? 'planPeek' : null}; openModal('exInfo'); },
   exInfoBack: () => { const b = S.xi && S.xi.back; S.xi = null; b ? openModal(b) : closeModal(); },
   exInfoIn: a => { S.xiFail = null; S.xiOpen = S.xiOpen === a.dataset.v ? null : a.dataset.v; renderModal(); },
