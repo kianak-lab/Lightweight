@@ -271,7 +271,7 @@ main > .card:not(.sb):not(.ai):nth-of-type(5n+5){--c:255,138,92}
 .eatleft div{background:var(--card2);border-radius:12px;padding:10px;text-align:center}
 .eatleft b{display:block;font-size:22px;font-weight:850}
 .eatleft span{font-size:12px;color:var(--mu)}
-.sgi{flex:none;width:64px;height:64px;border-radius:12px;overflow:hidden;background:var(--line)}.sgi img{width:100%;height:100%;object-fit:cover;display:block}.eattip{font-size:14px;margin:2px 0 6px;color:var(--tx)}
+.mpx{display:flex;gap:8px;margin-top:10px;align-items:stretch}.mpt{position:relative;width:76px;height:76px;border-radius:12px;overflow:hidden;flex:none}.mpt img{width:100%;height:100%;object-fit:cover;display:block}.mpt button{position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:12px}.mpadd{flex:1;min-height:76px;border:1.5px dashed var(--mu);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:650;font-size:15px;cursor:pointer;position:relative;overflow:hidden}.mpadd span{font-weight:400;font-size:12.5px;color:var(--mu)}.sgi{flex:none;width:64px;height:64px;border-radius:12px;overflow:hidden;background:var(--line)}.sgi img{width:100%;height:100%;object-fit:cover;display:block}.eattip{font-size:14px;margin:2px 0 6px;color:var(--tx)}
 .ate{padding:8px 12px;font-size:14px}
 .mtiles{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
 .mt{background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:7px 2px 6px;display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--tx);min-width:0;position:relative}
@@ -2016,25 +2016,34 @@ Reply with JSON only: {"tip": "one short sentence about today's balance", ${slot
 }
 
 /* ---------- photo-only food logging ---------- */
-async function photoMeal(meal, blob){
-  const job = {meal, blob, url:URL.createObjectURL(blob), err:''}; S.mealJob = job; openModal('mealPic');
-  const up = assetsApi.upload(blob).then(r => r.id).catch(() => null);
+/* photo of a meal: first a quick step to add a note and extra photos (labels, boxes), then the AI works out the numbers */
+function photoMeal(meal, blob){
+  const old = S.mealJob; if (old && old.pics) old.pics.forEach(x => URL.revokeObjectURL(x.url));
+  S.mealJob = {meal, pics:[{blob, url:URL.createObjectURL(blob)}], note:'', busy:false, err:''}; openModal('mealPic');
+}
+async function mealAddPic(file){ const j = S.mealJob; if (!j || j.busy || j.pics.length >= 3) return; const blob = await shrink(file, 1024); if (S.mealJob !== j) return; j.pics.push({blob, url:URL.createObjectURL(blob)}); j.err = ''; renderModal(); }
+async function mealAnalyze(){
+  const job = S.mealJob; if (!job || job.busy) return; const {meal, pics} = job, note = String(job.note || '').trim().slice(0, 600);
+  job.busy = true; job.err = ''; renderModal();
+  const up = assetsApi.upload(pics[0].blob).then(r => r.id).catch(() => null);
   try {
-    const r = await aiApi.json(`You estimate nutrition for a personal food log from a photo of a meal (${meal.toLowerCase()}).
-Identify every food and drink you can see and judge the portion sizes from the plate, bowl, packaging and anything else in the picture for scale. Estimate totals for everything shown, assuming one person ate it all. If the photo is a nutrition label or menu item, use those numbers.
+    const r = await aiApi.json(`You estimate nutrition for a personal food log from ${pics.length > 1 ? pics.length + ' photos' : 'a photo'} of a meal (${slotName(meal).toLowerCase()}).
+${pics.length > 1 ? `The FIRST photo is the meal itself. The other photo${pics.length > 2 ? 's are' : ' is'} extra information about the same meal: a nutrition label, an ingredients list, the box or tub it came from, or another angle. Read any label numbers and use them, scaled to the amount actually in the meal. Do not count the extra photos as more food.
+` : ''}${note ? `The person wrote this about the meal. Treat their amounts and label numbers as exact, and do the math from them (e.g. if half a cup has 12 g protein, a full cup has 24 g), then add everything else in the meal on top: ${JSON.stringify(note)}
+` : ''}Identify every food and drink and judge the portion sizes from the plate, bowl, packaging and anything else in the picture for scale. Estimate totals for the whole meal, assuming one person ate it all. If the only photo is a nutrition label or menu item, use those numbers.
 If the photo shows what is left over after eating (a banana peel, apple core, empty wrapper, packaging, bones, empty bowl or cup), the person ate the food that came with it: log that food at a normal portion, e.g. a banana peel = one medium banana, about 105 cal.
-Only if there is no food and no leftovers in the photo, reply {"nofood": true}.
-Reply with JSON only: {"name": "short meal name, max 40 characters", "cal": integer calories, "p": integer grams protein, "c": integer grams carbs, "f": integer grams fat}`, {images:[blob]});
+Only if there is no food, no leftovers and no description, reply {"nofood": true}.
+Reply with JSON only: {"name": "short meal name, max 40 characters", "cal": integer calories, "p": integer grams protein, "c": integer grams carbs, "f": integer grams fat}`, {images:pics.map(x => x.blob)});
     if (!r || r.nofood) throw Object.assign(new Error('nofood'), {nofood:true});
     const photo = await up;
     if (S.mealJob !== job) return;
-    put('f_' + uid36(), {kind:'food', date:S.date, meal, name:String(r.name || 'Meal').slice(0, 60), cal:Math.round(num(r.cal)), p:Math.round(num(r.p)), c:Math.round(num(r.c)), f:Math.round(num(r.f)), photo:photo || null, ts:Date.now()});
-    if (S.mealJob === job) { S.mealJob = null; closeModal(); }
-    toast(`Added ${String(r.name || 'meal')} — ${fmt(num(r.cal))} cal`);
+    put('f_' + uid36(), {kind:'food', date:S.date, meal, name:String(r.name || 'Meal').slice(0, 60), cal:Math.round(num(r.cal)), p:Math.round(num(r.p)), c:Math.round(num(r.c)), f:Math.round(num(r.f)), photo:photo || null, ...(note ? {clar:note} : {}), ts:Date.now()});
+    pics.forEach(x => URL.revokeObjectURL(x.url)); S.mealJob = null; closeModal();
+    toast(`Added ${String(r.name || 'meal')} — ${fmt(num(r.cal))} cal · ${Math.round(num(r.p))} g protein`, 3500);
   } catch(e) {
     console.error(e);
     if (S.mealJob !== job) return;
-    job.err = e.nofood ? 'I couldn’t see any food in that photo. Try another one.' : e.code === 'rate_limited' ? 'Too many photos at once — wait a minute and try again.' : 'Couldn’t read that photo. Check your connection and try again.';
+    job.busy = false; job.err = e.nofood ? 'I couldn’t see any food in that photo. Try another one, or say what it is in the note.' : e.code === 'rate_limited' ? 'Too many photos at once — wait a minute and try again.' : 'Couldn’t read that photo. Check your connection and try again.';
     renderModal();
   }
 }
@@ -2797,12 +2806,16 @@ MODALS.dayPick = () => {
 };
 MODALS.mealPic = () => {
   const j = S.mealJob; if (!j) return '';
-  return `<div class="sh"><b>${esc(j.meal)}</b><button class="btn2" data-a="closeModal">${j.err ? 'Close' : 'Cancel'}</button></div>
-    <img class="preview" src="${j.url}" alt="">
-    ${j.err ? `<div class="lg-err">${esc(j.err)}</div>
-      <div class="grid2 sec"><button class="btn" data-a="mealRetry">Try again</button><label class="btn2 filebtn">📷 New photo<input type="file" accept="image/*" data-file="mealpic" data-meal="${esc(j.meal)}"></label></div>
-      <button class="lnk sec" data-a="mealManual">Type it in instead</button>`
-    : `<div class="scan"><span class="spin"></span>Reading your meal…</div>`}`;
+  return `<div class="sh"><b>${esc(slotName(j.meal))}</b><button class="btn2" data-a="closeModal">Cancel</button></div>
+    <img class="preview" style="max-height:34vh" src="${j.pics[0].url}" alt="">
+    ${j.busy ? `<div class="scan"><span class="spin"></span>Reading your meal…</div>` : `
+    <div class="mpx">${j.pics.slice(1).map((x, i) => `<div class="mpt"><img src="${x.url}" alt=""><button data-a="mealPicRm" data-i="${i + 1}" aria-label="Remove photo">✕</button></div>`).join('')}
+      ${j.pics.length < 3 ? `<label class="mpadd filebtn">＋ Add photo<span>label, box, ingredients</span><input type="file" accept="image/*" data-file="mealpic2"></label>` : ''}</div>
+    <label class="f" style="display:block;margin-top:16px">Tell the AI about it (optional)</label>
+    <textarea data-mj="note" rows="3" placeholder="e.g. 1 full cup Greek yogurt, 12 g protein per half cup, with strawberries, granola and a little maple syrup">${esc(j.note)}</textarea>
+    ${j.err ? `<div class="lg-err" style="margin-top:10px">${esc(j.err)}</div>` : ''}
+    <button class="btn full sec" data-a="mealGo">✨ ${j.err ? 'Try again' : 'Work out the numbers'}</button>
+    ${j.err ? `<button class="lnk sec" data-a="mealManual">Type it in instead</button>` : `<div class="note">Amounts and label numbers you give are used as exact. Up to 3 photos.</div>`}`}`;
 };
 function openModal(name){ S.modal = name; renderModal(); }
 function closeModal(){ S.modal = null; renderModal(); render(); }
@@ -3501,7 +3514,8 @@ const A = {
   mvBikeRm: a => { const d = dayDoc(S.date); d.bike = (d.bike || []).filter((_, i) => i !== +a.dataset.v); put('d_' + S.date, d); toast('Removed'); },
   autoSteps: () => openModal('autoSteps'),
   asCopy: async () => { try { await navigator.clipboard.writeText(stepsLink()); toast('Link copied'); } catch(_) { toast('Press and hold the link to copy it.'); } },
-  mealRetry: () => { const j = S.mealJob; if (j) photoMeal(j.meal, j.blob); },
+  mealGo: () => mealAnalyze(),
+  mealPicRm: a => { const j = S.mealJob, i = +a.dataset.i; if (!j || j.busy || i < 1) return; const [x] = j.pics.splice(i, 1); if (x) URL.revokeObjectURL(x.url); renderModal(); },
   mealManual: () => { const j = S.mealJob; S.mealJob = null; openFood(j ? j.meal : guessMeal()); },
   insights: () => runInsights(),
   noop: () => {},
@@ -3669,6 +3683,7 @@ document.addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.bps) { t.parentNode.style.setProperty('--x', t.value + '%'); return; }
   if (t.dataset.ik && S.ik) { S.ik[t.dataset.ik] = t.value; return; }
+  if (t.dataset.mj && S.mealJob) { S.mealJob[t.dataset.mj] = t.value; return; }
   if (t.dataset.wo && S.wo) { S.wo[t.dataset.wo] = t.value; if (t.dataset.wo === 'desc') return; saveWo(); if (t.dataset.wo === 'start' || t.dataset.wo === 'end') { const d = $('#woDur'); if (d) d.textContent = durTxt(woMins(S.wo)); } }
   else if (t.dataset.q && S.wo) { const [i, k] = t.dataset.q.split(','); setQuick(+i, k, t.value); saveWo(); }
   else if (t.dataset.cq && S.wo) { const ex = S.wo.exercises[+t.dataset.cq]; if (ex) { exSetVal(ex, t.value === '' ? '' : num(t.value)); saveWo(); } }
@@ -3703,6 +3718,7 @@ document.addEventListener('change', async e => {
     const meal = t.dataset.meal || guessMeal(), blob = await shrink(t.files[0], 1024); t.value = '';
     photoMeal(meal, blob);
   }
+  else if (t.dataset.file === 'mealpic2' && t.files && t.files[0]) { const f = t.files[0]; t.value = ''; mealAddPic(f); }
   else if (t.dataset.file === 'bodypic' && t.files && t.files[0]) { const f = t.files[0]; t.value = ''; addBodyPic(f); }
   else if (t.dataset.file === 'pic' && t.files && t.files[0]) {
     const blob = await shrink(t.files[0], 1440); t.value = '';
