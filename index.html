@@ -515,8 +515,9 @@ const ICON = {
 };
 ICON.crew = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.6c2.6.2 4.4 1.9 5 5.4"/></svg>';
 const LOGO = '<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c2028"/><stop offset="1" stop-color="#0b0d10"/></linearGradient></defs><rect width="1024" height="1024" fill="url(#lg)"/><g fill="#c6f432"><rect x="150" y="372" width="70" height="280" rx="26"/><rect x="236" y="312" width="92" height="400" rx="32"/><rect x="696" y="312" width="92" height="400" rx="32"/><rect x="804" y="372" width="70" height="280" rx="26"/></g><polyline points="350,512 430,512 470,420 530,610 575,470 605,512 674,512" fill="none" stroke="#0b0d10" stroke-width="62" stroke-linejoin="round" stroke-linecap="round"/><polyline points="350,512 430,512 470,420 530,610 575,470 605,512 674,512" fill="none" stroke="#c6f432" stroke-width="34" stroke-linejoin="round" stroke-linecap="round"/></svg>';
-const TABS = [['today','Today','today'],['lift','Workout','lift'],['food','Food','food'],['body','Weight & Sleep','body'],['prog','Progress','prog'],['crew','Crew','crew']];
-const NAVLBL = {today:'Today', lift:'Workout', food:'Food', body:'Body', prog:'Progress', crew:'Crew'};
+ICON.sales = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15 9.2c-.5-1-1.6-1.6-3-1.6-1.8 0-3 .9-3 2.2 0 3 6 1.4 6 4.4 0 1.3-1.2 2.2-3 2.2-1.5 0-2.6-.6-3.1-1.7M12 5.8v1.8M12 16.4v1.8"/></svg>';
+const TABS = [['today','Today','today'],['lift','Workout','lift'],['food','Food','food'],['body','Weight & Sleep','body'],['prog','Progress','prog'],['sales','Sales','sales'],['crew','Crew','crew']];
+const NAVLBL = {today:'Today', lift:'Workout', food:'Food', body:'Body', prog:'Progress', sales:'Sales', crew:'Crew'};
 
 /* ---------- state ---------- */
 const S = { docs:new Map(), tab:'today', date:today(), mode:'loading', col:null, sample:null, sampleImages:false, loaded:false, dirty:false, modal:null, progEx:null, sq:0, sqDate:null,
@@ -584,7 +585,7 @@ function startApp(session){
     for (const id in pending) { const j = pending[id]; if (j.op === 'set') m.set(id, j.data); else m.delete(id); }
     S.docs = m;
     const first = !S.loaded; S.loaded = true; clearTimeout(t); banner('');
-    if (first) { setTimeout(mergeDayDupes, 600); setTimeout(pauseOnce, 900); setTimeout(gutOnce, 1400); setTimeout(steps8kOnce, 1900); setTimeout(musicOnce, 2400); setTimeout(unmixOnce, 2900); setTimeout(suppOnce, 3300); setTimeout(noArmOnce, 3700); setTimeout(suppProtOnce, 4100); setTimeout(stackOnce, 4500); }
+    if (first) { setTimeout(mergeDayDupes, 600); setTimeout(pauseOnce, 900); setTimeout(gutOnce, 1400); setTimeout(steps8kOnce, 1900); setTimeout(musicOnce, 2400); setTimeout(unmixOnce, 2900); setTimeout(suppOnce, 3300); setTimeout(noArmOnce, 3700); setTimeout(suppProtOnce, 4100); setTimeout(stackOnce, 4500); setTimeout(salesOnce, 4900); }
     if (first && !num((S.docs.get('settings') || {}).goalWeight) && !(S.docs.get('settings') || {}).intakeSkip) setTimeout(() => { if (!S.modal) openIntake(); }, 1200);
     if (first && S.pendingImport) setTimeout(() => openModal('importOld'), 300);
     scheduleRender(); scheduleCrewSync();
@@ -753,13 +754,15 @@ function render(){
     const t = today(), lbl = S.date === t ? 'Today' : S.date === addDays(t,-1) ? 'Yesterday' : fmtDate(S.date);
     dn.innerHTML = `<button data-a="day" data-v="-1" aria-label="Previous day">‹</button><button class="dlabel" data-a="goToday">${esc(lbl)}</button><button data-a="day" data-v="1" aria-label="Next day" ${S.date >= t ? 'disabled' : ''}>›</button>`;
   }
+  if (S.navSales !== salesOn()) renderNav();
+  if (S.tab === 'sales' && !salesOn()) S.tab = 'today';
   $('#main').innerHTML = VIEWS[S.tab]();
   if (S.modal === 'quick' && !(document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName))) renderModal();
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === S.tab));
   $('#exlist').innerHTML = exNames().map(n => `<option value="${esc(n)}">`).join('');
 }
 document.addEventListener('focusout', () => setTimeout(() => { if (S.dirty) render(); }, 60));
-function renderNav(){ $('#logo').innerHTML = LOGO; $('#nav').innerHTML = TABS.map(([k,,ic]) => `<button data-a="tab" data-v="${k}">${ICON[ic]}<span>${NAVLBL[k]}</span></button>`).join(''); }
+function renderNav(){ S.navSales = salesOn(); $('#logo').innerHTML = LOGO; $('#nav').innerHTML = TABS.filter(t => t[0] !== 'sales' || S.navSales).map(([k,,ic]) => `<button data-a="tab" data-v="${k}">${ICON[ic]}<span>${NAVLBL[k]}</span></button>`).join(''); }
 
 function armDelete(a){
   if (a.dataset.armed) return true;
@@ -1808,6 +1811,30 @@ function suppProtOnce(){
   const list = (st.supps || []).filter(x => !/^protein/i.test(x.name || ''));
   put('settings', {...st, kind:'settings', supps:[...list, {id:uid36(), name:'Protein powder', dose:'1 scoop', p:32, cal:130}], mig_supp2:true});
 }
+/* ---------- Sales: three ticks a day (3 new contacts, 1 follow-up, 1 post). Shown only when switched on in settings ---------- */
+const SALES = [['c1','New contact 1','A broker or agent who hasn’t used FloorPlanGuy'],['c2','New contact 2','A broker or agent who hasn’t used FloorPlanGuy'],['c3','New contact 3','A broker or agent who hasn’t used FloorPlanGuy'],['f','Follow up with 1 person','Someone you already reached out to'],['p','Post 1 job photo or video','From a job you’ve done']];
+const salesOn = () => !!(S.docs.get('settings') || {}).sales;
+const salesOf = d => ((S.docs.get('d_' + d) || {}).sales || []).filter(id => SALES.some(x => x[0] === id));
+function salesToggle(id, d){ const x = dayDoc(d), cur = new Set(salesOf(d)); cur.has(id) ? cur.delete(id) : cur.add(id); x.sales = SALES.map(q => q[0]).filter(k => cur.has(k)); put('d_' + d, x); }
+function salesStreak(){ let n = 0, d = today(); if (!salesOf(d).length) d = addDays(d, -1); while (salesOf(d).length) { n++; d = addDays(d, -1); } return n; }
+/* one-time: Kian (Dec 16) — turn on the Sales tab for him only */
+function salesOnce(){
+  const st = settings(); if (st.mig_sales1 || slugName(S.myName || '') !== 'kian' || !S.docs.has('settings')) return;
+  put('settings', {...st, kind:'settings', sales:true, mig_sales1:true});
+}
+VIEWS.sales = () => {
+  const d = S.date, t = today(), got = new Set(salesOf(d)), n = got.size, N = 28, days = Array.from({length:N}, (_, i) => addDays(t, -(N - 1 - i)));
+  const first = days.find(x => salesOf(x).length) || t, cnt = f => days.reduce((a, x) => a + salesOf(x).filter(f).length, 0), st = salesStreak();
+  return `<div class="card"><div class="ch"><h3>💼 Sales</h3><span class="mu">${n} of ${SALES.length} done</span></div>
+    ${SALES.map(([id, name, sub]) => `<div class="wr ${got.has(id) ? 'on' : ''}"><button class="wck" data-a="salesTick" data-v="${id}" aria-label="${esc(name)}">✓</button>
+      <button class="wnm" data-a="salesTick" data-v="${id}"><b>${esc(name)}</b><em>${got.has(id) ? 'Done' : esc(sub)}</em></button></div>`).join('')}
+    ${n === SALES.length ? '<div class="note">All five done. That’s the whole job for today.</div>' : ''}</div>
+  <div class="card"><div class="ch"><h3>Last 4 weeks</h3><span class="mu">${st > 1 ? `🔥 ${st} days in a row` : ''}</span></div>
+    <div class="spgh"><b>${cnt(k => k[0] === 'c')} new contacts</b><span>${cnt(k => k === 'f')} follow-ups · ${cnt(k => k === 'p')} posts</span></div>
+    <div class="spgr">${days.map(x => { const k = salesOf(x).length; return `<i class="${k >= SALES.length ? 'on' : x < first ? 'pre' : x === t && !k ? 'today' : ''}"${k && k < SALES.length ? ' style="background:#ff9f0a"' : ''} title="${x}"></i>`; }).join('')}</div>
+    <div class="spgx"><span>${fmtDate(days[0], {month:'short', day:'numeric'})}</span><span>Today</span></div>
+    <div class="note">Green means all five done, orange means some, red means none.</div></div>`;
+};
 /* Progress: one row of squares per supplement, last 4 weeks, newest on the right */
 function suppChartCard(){
   const list = supps(); if (!list.length) return '';
@@ -3527,6 +3554,7 @@ const A = {
   exInfoBack: () => { const b = S.xi && S.xi.back; S.xi = null; b ? openModal(b) : closeModal(); },
   exInfoIn: a => { S.xiFail = null; S.xiOpen = S.xiOpen === a.dataset.v ? null : a.dataset.v; renderModal(); },
   supps: () => openModal('supps'),
+  salesTick: a => { const id = a.dataset.v, was = salesOf(S.date).includes(id); salesToggle(id, S.date); if (!was && salesOf(S.date).length === SALES.length) toast('Sales done for today ✓'); render(); },
   suppTick: a => { const x = supps().find(q => q.id === a.dataset.v); if (!x) return; const was = suppTaken(S.date).includes(x.id); suppToggle(x.id, S.date); if (!was) toast(`${x.name} taken ✓`); render(); if (S.modal === 'supps') renderModal(); },
   suppQuick: a => { const q = SUPP_QUICK.find(z => z[0] === a.dataset.v); if (q) { suppAdd(q[0], q[1]); render(); renderModal(); } },
   suppAddBtn: () => { const n = ($('#spName') || {}).value, ds = ($('#spDose') || {}).value; if (!String(n || '').trim()) return toast('Type the name.'); suppAdd(n, ds, ($('#spProt') || {}).value); render(); renderModal(); },
