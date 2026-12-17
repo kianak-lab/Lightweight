@@ -1811,30 +1811,44 @@ function suppProtOnce(){
   const list = (st.supps || []).filter(x => !/^protein/i.test(x.name || ''));
   put('settings', {...st, kind:'settings', supps:[...list, {id:uid36(), name:'Protein powder', dose:'1 scoop', p:32, cal:130}], mig_supp2:true});
 }
-/* ---------- Sales: three ticks a day (3 new contacts, 1 follow-up, 1 post). Shown only when switched on in settings ---------- */
+/* ---------- Sales: a daily tick list you can add to and edit (starts as 3 new contacts, 1 follow-up, 1 post). Shown only when switched on in settings ---------- */
 const SALES = [['c1','New contact 1','A broker or agent who hasn’t used FloorPlanGuy'],['c2','New contact 2','A broker or agent who hasn’t used FloorPlanGuy'],['c3','New contact 3','A broker or agent who hasn’t used FloorPlanGuy'],['f','Follow up with 1 person','Someone you already reached out to'],['p','Post 1 job photo or video','From a job you’ve done']];
 const salesOn = () => !!(S.docs.get('settings') || {}).sales;
-const salesOf = d => ((S.docs.get('d_' + d) || {}).sales || []).filter(id => SALES.some(x => x[0] === id));
-function salesToggle(id, d){ const x = dayDoc(d), cur = new Set(salesOf(d)); cur.has(id) ? cur.delete(id) : cur.add(id); x.sales = SALES.map(q => q[0]).filter(k => cur.has(k)); put('d_' + d, x); }
-function salesStreak(){ let n = 0, d = today(); if (!salesOf(d).length) d = addDays(d, -1); while (salesOf(d).length) { n++; d = addDays(d, -1); } return n; }
+const salesList = () => { const l = (S.docs.get('settings') || {}).salesList; return Array.isArray(l) ? l.filter(x => x && x.id && x.name) : SALES.map(([id, name, sub]) => ({id, name, sub})); };
+const salesOf = d => { const l = salesList(); return ((S.docs.get('d_' + d) || {}).sales || []).filter(id => l.some(x => x.id === id)); };
+const salesSaveList = l => { const st = settings(); put('settings', {...st, kind:'settings', salesList:l}); };
+/* the edit sheet: read what is typed in each box so nothing is lost when a row is added or removed */
+function salesTyped(){ const cur = salesList(); return [...document.querySelectorAll('#modal input[data-sid]')].map(i => { const o = cur.find(x => x.id === i.dataset.sid) || {id:i.dataset.sid}, name = i.value.trim().slice(0, 60); return !name ? o : name === o.name ? o : {id:o.id, name}; }).filter(x => x.name); }
+function salesToggle(id, d){ const x = dayDoc(d), cur = new Set(salesOf(d)); cur.has(id) ? cur.delete(id) : cur.add(id); x.sales = salesList().map(q => q.id).filter(k => cur.has(k)); x.salesN = salesList().length; put('d_' + d, x); }
+/* past days keep their own count: how many were ticked, out of how many were on the list that day */
+const salesDay = d => { const x = S.docs.get('d_' + d) || {}, k = (x.sales || []).length, need = num(x.salesN) || salesList().length; return {k, full:k > 0 && k >= need}; };
+function salesStreak(){ let n = 0, d = today(); if (!salesDay(d).k) d = addDays(d, -1); while (salesDay(d).k) { n++; d = addDays(d, -1); } return n; }
 /* one-time: Kian (Dec 16) — turn on the Sales tab for him only */
 function salesOnce(){
   const st = settings(); if (st.mig_sales1 || slugName(S.myName || '') !== 'kian' || !S.docs.has('settings')) return;
   put('settings', {...st, kind:'settings', sales:true, mig_sales1:true});
 }
 VIEWS.sales = () => {
-  const d = S.date, t = today(), got = new Set(salesOf(d)), n = got.size, N = 28, days = Array.from({length:N}, (_, i) => addDays(t, -(N - 1 - i)));
-  const first = days.find(x => salesOf(x).length) || t, cnt = f => days.reduce((a, x) => a + salesOf(x).filter(f).length, 0), st = salesStreak();
-  return `<div class="card"><div class="ch"><h3>💼 Sales</h3><span class="mu">${n} of ${SALES.length} done</span></div>
-    ${SALES.map(([id, name, sub]) => `<div class="wr ${got.has(id) ? 'on' : ''}"><button class="wck" data-a="salesTick" data-v="${id}" aria-label="${esc(name)}">✓</button>
-      <button class="wnm" data-a="salesTick" data-v="${id}"><b>${esc(name)}</b><em>${got.has(id) ? 'Done' : esc(sub)}</em></button></div>`).join('')}
-    ${n === SALES.length ? '<div class="note">All five done. That’s the whole job for today.</div>' : ''}</div>
+  const d = S.date, t = today(), list = salesList(), L = list.length, got = new Set(salesOf(d)), n = got.size, N = 28, days = Array.from({length:N}, (_, i) => addDays(t, -(N - 1 - i)));
+  const first = days.find(x => salesDay(x).k) || t, total = days.reduce((a, x) => a + salesDay(x).k, 0), full = days.filter(x => salesDay(x).full).length, st = salesStreak();
+  return `<div class="card"><div class="ch"><h3>💼 Sales</h3><span class="mu">${L ? `${n} of ${L} done` : ''}</span></div>
+    ${L ? list.map(x => `<div class="wr ${got.has(x.id) ? 'on' : ''}"><button class="wck" data-a="salesTick" data-v="${x.id}" aria-label="${esc(x.name)}">✓</button>
+      <button class="wnm" data-a="salesTick" data-v="${x.id}"><b>${esc(x.name)}</b><em>${got.has(x.id) ? 'Done' : esc(x.sub || 'Tap when it’s done')}</em></button></div>`).join('') : '<div class="note" style="font-size:15px">Your list is empty. Add what you want to get done each day.</div>'}
+    ${L && n === L ? '<div class="note">All done. That’s the whole job for today.</div>' : ''}
+    <button class="btn2 full sec" data-a="salesEdit">✏️ Add or edit the list</button></div>
   <div class="card"><div class="ch"><h3>Last 4 weeks</h3><span class="mu">${st > 1 ? `🔥 ${st} days in a row` : ''}</span></div>
-    <div class="spgh"><b>${cnt(k => k[0] === 'c')} new contacts</b><span>${cnt(k => k === 'f')} follow-ups · ${cnt(k => k === 'p')} posts</span></div>
-    <div class="spgr">${days.map(x => { const k = salesOf(x).length; return `<i class="${k >= SALES.length ? 'on' : x < first ? 'pre' : x === t && !k ? 'today' : ''}"${k && k < SALES.length ? ' style="background:#ff9f0a"' : ''} title="${x}"></i>`; }).join('')}</div>
+    <div class="spgh"><b>${total} ticked off</b><span>${full} full ${full === 1 ? 'day' : 'days'}</span></div>
+    <div class="spgr">${days.map(x => { const q = salesDay(x); return `<i class="${q.full ? 'on' : x < first ? 'pre' : x === t && !q.k ? 'today' : ''}"${q.k && !q.full ? ' style="background:#ff9f0a"' : ''} title="${x}"></i>`; }).join('')}</div>
     <div class="spgx"><span>${fmtDate(days[0], {month:'short', day:'numeric'})}</span><span>Today</span></div>
-    <div class="note">Green means all five done, orange means some, red means none.</div></div>`;
+    <div class="note">Green means everything done, orange means some, red means none.</div></div>`;
 };
+const salesEditFn = () => { const list = salesList();
+  return `<div class="sh"><div><div class="wsub">Your daily list</div><b>💼 Sales</b></div><button class="btn" data-a="salesSave">Save</button></div>
+    ${list.length ? list.map(x => `<div class="wr"><input data-sid="${x.id}" value="${esc(x.name)}" maxlength="60" aria-label="Item name" style="flex:1;min-width:0"><button class="lnk" data-a="salesDel" data-v="${x.id}">Remove</button></div>`).join('') : '<div class="note" style="font-size:15px">Nothing on the list yet.</div>'}
+    <div class="wsec">Add one</div>
+    <input id="slNew" placeholder="e.g. Call 1 past client" maxlength="60">
+    <button class="btn2 full sec" data-a="salesAdd">Add to my list</button>
+    <div class="note">Tap a name to change it, then Save. Days you already ticked stay ticked.</div>`; };
 /* Progress: one row of squares per supplement, last 4 weeks, newest on the right */
 function suppChartCard(){
   const list = supps(); if (!list.length) return '';
@@ -2077,7 +2091,7 @@ Reply with JSON only: {"name": "short meal name, max 40 characters", "cal": inte
 
 /* ---------- modals ---------- */
 const MODALS = {};
-MODALS.exInfo = () => exInfoModalFn(); MODALS.supps = () => suppModalFn(); MODALS.card = () => cardModalFn(); MODALS.weekplan = () => wpModalFn(); MODALS.intake = () => ikModalFn(); MODALS.myPlan = () => myPlanFn();
+MODALS.exInfo = () => exInfoModalFn(); MODALS.supps = () => suppModalFn(); MODALS.salesEdit = () => salesEditFn(); MODALS.card = () => cardModalFn(); MODALS.weekplan = () => wpModalFn(); MODALS.intake = () => ikModalFn(); MODALS.myPlan = () => myPlanFn();
 /* ---------- CPAP screenshot (DreamMapper etc.) → sleep log ---------- */
 async function cpapShot(file){
   if (S.cpapBusy) return;
@@ -3554,7 +3568,11 @@ const A = {
   exInfoBack: () => { const b = S.xi && S.xi.back; S.xi = null; b ? openModal(b) : closeModal(); },
   exInfoIn: a => { S.xiFail = null; S.xiOpen = S.xiOpen === a.dataset.v ? null : a.dataset.v; renderModal(); },
   supps: () => openModal('supps'),
-  salesTick: a => { const id = a.dataset.v, was = salesOf(S.date).includes(id); salesToggle(id, S.date); if (!was && salesOf(S.date).length === SALES.length) toast('Sales done for today ✓'); render(); },
+  salesTick: a => { const id = a.dataset.v, was = salesOf(S.date).includes(id); salesToggle(id, S.date); if (!was && salesOf(S.date).length === salesList().length) toast('Sales done for today ✓'); render(); },
+  salesEdit: () => openModal('salesEdit'),
+  salesSave: () => { const nw = String(($('#slNew') || {}).value || '').trim().slice(0, 60), l = salesTyped(); if (nw) l.push({id:uid36(), name:nw}); salesSaveList(l); closeModal(); toast('List saved ✓'); },
+  salesAdd: () => { const nw = String(($('#slNew') || {}).value || '').trim().slice(0, 60); if (!nw) return toast('Type what you want to add.'); salesSaveList([...salesTyped(), {id:uid36(), name:nw}]); render(); renderModal(); },
+  salesDel: a => { if (!armDelete(a, 'Tap again')) return; salesSaveList(salesTyped().filter(x => x.id !== a.dataset.v)); render(); renderModal(); },
   suppTick: a => { const x = supps().find(q => q.id === a.dataset.v); if (!x) return; const was = suppTaken(S.date).includes(x.id); suppToggle(x.id, S.date); if (!was) toast(`${x.name} taken ✓`); render(); if (S.modal === 'supps') renderModal(); },
   suppQuick: a => { const q = SUPP_QUICK.find(z => z[0] === a.dataset.v); if (q) { suppAdd(q[0], q[1]); render(); renderModal(); } },
   suppAddBtn: () => { const n = ($('#spName') || {}).value, ds = ($('#spDose') || {}).value; if (!String(n || '').trim()) return toast('Type the name.'); suppAdd(n, ds, ($('#spProt') || {}).value); render(); renderModal(); },
