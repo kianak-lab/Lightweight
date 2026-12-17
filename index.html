@@ -132,7 +132,7 @@ button{font:inherit;cursor:pointer}
 .logo{width:40px;height:40px;display:block;border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px #2a2f39}
 .logo svg{width:100%;height:100%;display:block}
 .ttl{font-size:19px;font-weight:850;letter-spacing:1.5px}
-nav button{font-size:10.5px}
+nav button{font-size:11px}
 /* crew */
 .av{width:40px;height:40px;border-radius:50%;object-fit:cover;flex:0 0 auto;background:var(--card2);display:grid;place-items:center;font-weight:750;color:var(--ac);border:1px solid var(--line);font-size:15px}
 .av.lg{width:64px;height:64px;font-size:22px}
@@ -517,6 +517,7 @@ ICON.crew = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 const LOGO = '<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c2028"/><stop offset="1" stop-color="#0b0d10"/></linearGradient></defs><rect width="1024" height="1024" fill="url(#lg)"/><g fill="#c6f432"><rect x="150" y="372" width="70" height="280" rx="26"/><rect x="236" y="312" width="92" height="400" rx="32"/><rect x="696" y="312" width="92" height="400" rx="32"/><rect x="804" y="372" width="70" height="280" rx="26"/></g><polyline points="350,512 430,512 470,420 530,610 575,470 605,512 674,512" fill="none" stroke="#0b0d10" stroke-width="62" stroke-linejoin="round" stroke-linecap="round"/><polyline points="350,512 430,512 470,420 530,610 575,470 605,512 674,512" fill="none" stroke="#c6f432" stroke-width="34" stroke-linejoin="round" stroke-linecap="round"/></svg>';
 ICON.sales = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15 9.2c-.5-1-1.6-1.6-3-1.6-1.8 0-3 .9-3 2.2 0 3 6 1.4 6 4.4 0 1.3-1.2 2.2-3 2.2-1.5 0-2.6-.6-3.1-1.7M12 5.8v1.8M12 16.4v1.8"/></svg>';
 const TABS = [['today','Today','today'],['lift','Workout','lift'],['food','Food','food'],['body','Weight & Sleep','body'],['prog','Progress','prog'],['sales','Sales','sales'],['crew','Crew','crew']];
+const HIDE_CREW = true; /* Crew tab hidden for now (Dec 16) — set to false to bring it back; everything behind it is untouched */
 const NAVLBL = {today:'Today', lift:'Workout', food:'Food', body:'Body', prog:'Progress', sales:'Sales', crew:'Crew'};
 
 /* ---------- state ---------- */
@@ -755,14 +756,14 @@ function render(){
     dn.innerHTML = `<button data-a="day" data-v="-1" aria-label="Previous day">‹</button><button class="dlabel" data-a="goToday">${esc(lbl)}</button><button data-a="day" data-v="1" aria-label="Next day" ${S.date >= t ? 'disabled' : ''}>›</button>`;
   }
   if (S.navSales !== salesOn()) renderNav();
-  if (S.tab === 'sales' && !salesOn()) S.tab = 'today';
+  if ((S.tab === 'sales' && !salesOn()) || (S.tab === 'crew' && HIDE_CREW)) S.tab = 'today';
   $('#main').innerHTML = VIEWS[S.tab]();
   if (S.modal === 'quick' && !(document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName))) renderModal();
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === S.tab));
   $('#exlist').innerHTML = exNames().map(n => `<option value="${esc(n)}">`).join('');
 }
 document.addEventListener('focusout', () => setTimeout(() => { if (S.dirty) render(); }, 60));
-function renderNav(){ S.navSales = salesOn(); $('#logo').innerHTML = LOGO; $('#nav').innerHTML = TABS.filter(t => t[0] !== 'sales' || S.navSales).map(([k,,ic]) => `<button data-a="tab" data-v="${k}">${ICON[ic]}<span>${NAVLBL[k]}</span></button>`).join(''); }
+function renderNav(){ S.navSales = salesOn(); $('#logo').innerHTML = LOGO; $('#nav').innerHTML = TABS.filter(t => t[0] === 'crew' ? !HIDE_CREW : t[0] !== 'sales' || S.navSales).map(([k,,ic]) => `<button data-a="tab" data-v="${k}">${ICON[ic]}<span>${NAVLBL[k]}</span></button>`).join(''); }
 
 function armDelete(a){
   if (a.dataset.armed) return true;
