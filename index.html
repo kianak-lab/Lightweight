@@ -1840,7 +1840,7 @@ const SALES_ABOUT_FLEX = 'I’m Kian from Flex Reno, a renovation contractor in 
 /* the Sales tab works for two businesses; the switch at the top of People picks which one the AI finds, writes and lists for */
 const BIZ = {
   fpg:{name:'FloorPlanGuy', key:'salesAbout', about:SALES_ABOUT, to:'a real estate agent or broker', ask:'like trying the sender on their next listing', coLbl:'Brokerage (optional)', coPh:'e.g. Royal LePage', whyPh:'e.g. just listed 12 Oak St with no floor plan', findBtn:'Find 3 agents with new listings'},
-  flex:{name:'Flex Reno', key:'salesAboutFlex', about:SALES_ABOUT_FLEX, to:'someone who could send work to, or hire, a renovation contractor (the “why them” line says who they are)', ask:'like a quick call, or keeping the sender in mind for the next client who needs a builder; if they publicly asked for quotes, offer to come and look at the job', coLbl:'What they do (optional)', coPh:'e.g. garden suite designer', whyPh:'e.g. draws garden suites in Newmarket', findBtn:'Find 3 leads'}};
+  flex:{name:'Flex Reno', key:'salesAboutFlex', about:SALES_ABOUT_FLEX, to:'a homeowner or property owner who publicly asked about a renovation project or asked for quotes (the “why them” line says what they asked)', ask:'like offering to come and look at the job and give a quote. If the name looks like a username and not a real first name, open with a plain “Hi” instead. Answer what they asked before anything else', coLbl:'What they need (optional)', coPh:'e.g. basement apartment in Aurora', whyPh:'e.g. asked on Kijiji for quotes on a garden suite', findBtn:'Find 3 people who need work done'}};
 const bizOf = x => x && x.biz === 'flex' ? 'flex' : 'fpg';
 const salesBiz = () => (S.docs.get('settings') || {}).salesBiz === 'flex' ? 'flex' : 'fpg';
 const salesAbout = (b = salesBiz()) => String((S.docs.get('settings') || {})[BIZ[b].key] || BIZ[b].about).slice(0, 600);
@@ -1896,13 +1896,12 @@ async function slFind(){
   const biz = salesBiz(), skip = [...slPeople().map(x => x.name), ...slFoundL(biz).map(x => x.name)].slice(-150).join('; ') || 'nobody yet';
   const tail = `Only include someone you actually found in the search results. Never invent or guess a name, a business, an address or a web address. Fewer than 3 is fine, and none is fine.
 Skip anyone on this list, they have been contacted or found already: ${skip}.`;
-  const prompt = biz === 'flex' ? `Use web search to find up to 3 leads for a renovation contractor in or near: ${area}. The contractor builds basement apartments (legal second suites), home additions, second-storey additions, garden suites and other accessory dwelling units (ADUs).
-Two kinds of lead count:
-1. A business or professional who meets these clients first and could refer them to a builder or hire one: for example a designer, architect or drafting firm that draws garden suites, additions or second suites; a real estate agent or investor group focused on adding rental units to houses; a mortgage broker who finances secondary suites.
-2. A public post from the last few weeks where someone is openly asking for a contractor or for quotes on one of these jobs.
-Do not use building permit records, planning or variance notices, property records or anything else that points to a private homeowner who has not publicly asked to be contacted. Never give a private home address.
+  const prompt = biz === 'flex' ? `Use web search to find up to 3 people who need a renovation contractor in or near: ${area}. The contractor builds basement apartments (legal second suites), home additions, second-storey additions, garden suites and other accessory dwelling units (ADUs).
+Only the end user counts: the homeowner, landlord or small investor who wants one of these built on their own property. Look for public posts from the last few weeks where they are openly asking for a contractor, for quotes, for recommendations, or for advice on getting one of these jobs done (cost, permits, who to hire). Places like classified “wanted” ads, public forums, community boards and public social posts.
+Do not include builders, renovation companies, designers, architects, agents, lenders or any other business. Do not include ads from other contractors.
+Do not use building permit records, planning or variance notices, property records or anything else that points to a private homeowner who has not publicly asked. Never give a private home address.
 ${tail}
-Reply with JSON only, exactly: {"people":[{"name":"the person's or business's name","brokerage":"what they do, in a few words","why":"one short line the sender could mention, like the kind of project they do or what they asked for","source":"the web address of the page you found them on"}]}`
+Reply with JSON only, exactly: {"people":[{"name":"the name or username they posted under","brokerage":"what they need, in a few words","why":"one short line on what they asked for and where, that the sender could mention","source":"the web address of the post"}]}`
   : `Use web search to find up to 3 real estate agents who have put a home up for sale in the last few days in or near: ${area}. They are prospects for a local floor plan measuring service.
 ${tail}
 Reply with JSON only, exactly: {"people":[{"name":"the agent's full name","brokerage":"their brokerage","why":"one short line the sender could mention, like the street or area of the new listing","source":"the web address of the page you found them on"}]}`;
