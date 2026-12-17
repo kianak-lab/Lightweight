@@ -257,8 +257,8 @@ main > .card:not(.sb):not(.ai):nth-of-type(5n+5){--c:255,138,92}
 .plate img{width:100%;height:100%;object-fit:cover;display:block}
 .pc{position:absolute;left:0;right:0;bottom:0;padding:18px 8px 6px;background:linear-gradient(transparent,rgba(0,0,0,.65));color:#fff;font-size:12.5px}
 .pc b{display:block;font-size:12px;color:#e8f7a8}
-.stack{display:flex;align-items:center;flex:0 0 118px}
-.stack img{width:42px;height:42px;border-radius:50%;object-fit:cover;border:2.5px solid #fff;margin-left:-14px;box-shadow:0 1px 4px rgba(0,0,0,.15);position:relative}
+.stack{display:flex;align-items:center;flex:0 0 122px;isolation:isolate}
+.stack img{width:42px;height:42px;border-radius:50%;object-fit:cover;border:2.5px solid #fff;margin-left:-16px;box-shadow:0 1px 4px rgba(0,0,0,.15);position:relative}
 .stack img:first-child{margin-left:0}
 .stack span{margin-left:4px;font-size:12px;color:var(--mu);font-weight:700}
 .pdsel{background:rgba(198,244,50,.12);border-radius:10px}
@@ -977,7 +977,7 @@ VIEWS.food = () => {
   const byDay = {}; all('food').filter(f => f.photo).forEach(f => (byDay[f.date] = byDay[f.date] || []).push(f));
   const pdays = Object.keys(byDay).sort().reverse().slice(0, 21);
   if (pdays.length) h += `<div class="card"><div class="ch"><h3>Photo diary</h3><span class="mu">tap a day</span></div><div class="list">${pdays.map(dd => { const fs = byDay[dd].sort((a, b) => (a.ts || 0) - (b.ts || 0)), tot = sumFood(all('food').filter(f => f.date === dd));
-    return `<div class="it tap ${dd === d ? 'pdsel' : ''}" data-a="foodDay" data-v="${dd}"><div class="stack">${fs.slice(0, 4).map((f, i) => `<img src="${blobUrl(f.photo)}" alt="" loading="lazy" style="z-index:${10 - i}">`).join('')}${fs.length > 4 ? `<span>+${fs.length - 4}</span>` : ''}</div><div class="main"><div class="nm">${dd === today() ? 'Today' : fmtDate(dd)}</div><div class="sm">${fmt(tot.cal)} cal · ${fmt(tot.p)} g protein</div></div><span class="mu">›</span></div>`; }).join('')}</div></div>`;
+    return `<div class="it tap ${dd === d ? 'pdsel' : ''}" data-a="foodDay" data-v="${dd}"><div class="stack">${fs.slice(0, fs.length > 4 ? 3 : 4).map((f, i) => `<img src="${blobUrl(f.photo)}" alt="" loading="lazy" style="z-index:${10 - i}">`).join('')}${fs.length > 4 ? `<span>+${fs.length - 3}</span>` : ''}</div><div class="main"><div class="nm">${dd === today() ? 'Today' : fmtDate(dd)}</div><div class="sm">${fmt(tot.cal)} cal · ${fmt(tot.p)} g protein</div></div><span class="mu">›</span></div>`; }).join('')}</div></div>`;
   h = weekPlanMealCard(d) + h + (wpPlan() ? '' : mealPlanCard(d)) + eatNextCard(d, foods, tot, st);
   return h;
 };
@@ -1813,7 +1813,9 @@ function suppProtOnce(){
 }
 /* ---------- Sales: a daily tick list you can add to and edit (starts as 3 new contacts, 1 follow-up, 1 post). Shown only when switched on in settings ---------- */
 const SALES = [['c1','New contact 1','A broker or agent who hasn’t used FloorPlanGuy'],['c2','New contact 2','A broker or agent who hasn’t used FloorPlanGuy'],['c3','New contact 3','A broker or agent who hasn’t used FloorPlanGuy'],['f','Follow up with 1 person','Someone you already reached out to'],['p','Post 1 job photo or video','From a job you’ve done']];
-const salesOn = () => !!(S.docs.get('settings') || {}).sales;
+/* remembered on the phone so the bottom menu is right the moment the app opens, before saved data arrives */
+let salesSeen = null; try { salesSeen = localStorage.getItem('lw-sales'); } catch(e) {}
+const salesOn = () => { const st = S.docs.get('settings'); if (!st) return salesSeen === '1'; const v = st.sales ? '1' : '0'; if (v !== salesSeen) { salesSeen = v; try { localStorage.setItem('lw-sales', v); } catch(e) {} } return v === '1'; };
 const salesList = () => { const l = (S.docs.get('settings') || {}).salesList; return Array.isArray(l) ? l.filter(x => x && x.id && x.name) : SALES.map(([id, name, sub]) => ({id, name, sub})); };
 const salesOf = d => { const l = salesList(); return ((S.docs.get('d_' + d) || {}).sales || []).filter(id => l.some(x => x.id === id)); };
 const salesSaveList = l => { const st = settings(); put('settings', {...st, kind:'settings', salesList:l}); };
@@ -3621,7 +3623,7 @@ const A = {
   mic: () => { const d = S.dict; if (!d) return; if (listening) { d.stop().catch(()=>{}); return; } d.start().catch(e => { if (e && e.code === 'not_granted') { S.dict = null; renderModal(); toast('Microphone not allowed — use the keyboard mic instead.'); } }); },
   install: () => doInstall(),
   doImportOld: () => doImportOld(),
-  signOut: async () => { flushAll(); try { await sb.auth.signOut(); } catch(e) {} location.reload(); },
+  signOut: async () => { flushAll(); try { await sb.auth.signOut(); } catch(e) {} try { localStorage.removeItem('lw-sales'); } catch(e) {} location.reload(); },
   metric: a => { S.crewMetric = a.dataset.v; render(); },
   member: a => { S.memberId = a.dataset.id; openModal('member'); },
   editMe: () => openModal('me'),
