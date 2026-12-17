@@ -674,12 +674,14 @@ const blobToB64 = b => new Promise((res, rej) => { const r = new FileReader(); r
 const aiApi = {
   async json(prompt, opts = {}){
     const body = {prompt};
+    if (opts.search) body.search = true;
     if (opts.images && opts.images[0]) { body.images = await Promise.all(opts.images.slice(0, 3).map(blobToB64)); body.image = body.images[0]; }
     const {data:sess} = await sb.auth.getSession();
     const token = sess && sess.session ? sess.session.access_token : '';
     const res = await fetch('https://thefloorplanguy.ca/api/lw-ai', {method:'POST', headers:{'content-type':'application/json', authorization:'Bearer ' + token}, body:JSON.stringify(body)});
     let data = null; try { data = await res.json(); } catch(_) {}
     if (!res.ok) { const e = new Error((data && data.error) || ('AI error ' + res.status)); e.code = res.status === 429 ? 'rate_limited' : 'ai_error'; console.error(e); throw e; }
+    if (opts.search && !(data && data.searched > 0)) { const e = new Error('The internet lookup didn’t run, so nothing is shown. Try again in a few minutes.'); e.code = 'no_search'; throw e; }
     const t = String((data && data.text) || '').replace(/```(?:json)?/g, ''), a = t.indexOf('{'), b = t.lastIndexOf('}');
     if (a < 0 || b <= a) { console.error('AI reply', t); if (!opts.retried) return aiApi.json(prompt + '\n\nIMPORTANT: your whole reply must be the JSON object only. Start with { and end with }. No other words.', {...opts, retried:true}); const e = new Error(`AI said: “${t.trim().slice(0, 140) || 'nothing'}”${data && data.stop ? ' [' + data.stop + ']' : ''}`); e.code = 'ai_text'; throw e; }
     try { return JSON.parse(t.slice(a, b + 1)); } catch(_) { console.error('AI reply', t); throw new Error('AI reply was cut off'); }
@@ -1874,9 +1876,39 @@ Reply with JSON only, exactly: {"text":"the caption with hashtags"}`;
   } catch(e) { toast('Couldn’t write it right now (' + String((e && e.message) || 'error').slice(0, 60) + '). Try again.'); }
   q.busy = false; if (S.sl === q) renderModal();
 }
+/* ---------- Sales helper: find real people to contact (the AI looks them up on the internet; you check them and send) ---------- */
+const SALES_AREA = 'York Region, Ontario';
+const salesArea = () => String((S.docs.get('settings') || {}).salesArea || SALES_AREA).slice(0, 120);
+async function slFind(){
+  const q = S.sl; if (!q || q.busy) return; const el = $('#slA'), area = String(el ? el.value : q.area || '').trim().slice(0, 120) || salesArea(); q.area = area;
+  if (!S.sample) return toast('The AI needs a connection. Try again when you’re online.');
+  if (area !== salesArea()) { const st = settings(); put('settings', {...st, kind:'settings', salesArea:area}); }
+  const skip = [...slPeople().map(x => x.name), ...((S.slFound || {}).people || []).map(x => x.name)].slice(-150).join('; ') || 'nobody yet';
+  const prompt = `Use web search to find up to 3 real estate agents who have put a home up for sale in the last few days in or near: ${area}. They are prospects for a local floor plan measuring service.
+Only include a person you actually found in the search results, on a listing or a brokerage page. Never invent or guess a name, brokerage, address or web address. Fewer than 3 is fine, and none is fine.
+Skip anyone on this list, they have been contacted or found already: ${skip}.
+Reply with JSON only, exactly: {"people":[{"name":"the agent's full name","brokerage":"their brokerage","why":"one short line the sender could mention, like the street or area of the new listing","source":"the web address of the page you found them on"}]}`;
+  q.busy = true; q.err = ''; renderModal();
+  try { const r = await S.sample.json(prompt, {modelTier:'default', cache:false, search:true});
+    const cut = (v, n) => String(v || '').trim().slice(0, n);
+    const got = (Array.isArray(r && r.people) ? r.people : []).map(x => ({name:cut(x && x.name, 60), co:cut(x && x.brokerage, 60), why:cut(x && x.why, 300), src:/^https?:\/\/\S+$/i.test(cut(x && x.source, 500)) ? cut(x.source, 500) : ''})).filter(x => x.name).slice(0, 3);
+    S.slFound = {people:[...((S.slFound || {}).people || []), ...got]};
+    if (!got.length) q.err = 'Nobody new turned up this time. Try a different town, or try again later.';
+  } catch(e) { q.err = 'Couldn’t search right now: ' + String((e && e.message) || 'error').slice(0, 160); }
+  q.busy = false; if (S.sl === q) renderModal(); else if (!q.err) toast('Search finished. Open Find people to see who turned up.', 4000);
+}
+const slFindFn = q => { const l = (S.slFound || {}).people || [];
+  return `<div class="sh"><div><div class="wsub">Looked up on the internet</div><b>🔎 Find people to contact</b></div><button class="btn" data-a="closeModal">Close</button></div>
+    <label class="f">Where?</label><input id="slA" value="${esc(q.area || salesArea())}" placeholder="e.g. Newmarket and Aurora, Ontario" maxlength="120">
+    <button class="btn2 full sec" data-a="slFind" ${q.busy ? 'disabled' : ''}>${q.busy ? 'Searching… this can take up to a minute' : l.length ? '🔎 Find 3 more' : '🔎 Find 3 agents with new listings'}</button>
+    ${q.err ? `<div class="note" style="color:#ff9f0a">${esc(q.err)}</div>` : ''}
+    ${l.map((x, i) => `<div class="wr"><div class="wnm"><b>${esc(x.name)}</b><em>${esc([x.co, x.why].filter(Boolean).join(' · '))}</em>${x.src ? `<a href="${esc(x.src)}" target="_blank" rel="noopener" style="font-size:12.5px;color:#0a84ff">See where the AI found them</a>` : '<em>No link given. Look them up before you write.</em>'}</div>
+      <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end"><button class="lnk" data-a="slUse" data-v="${i}">Write message</button><button class="lnk" data-a="slSkip" data-v="${i}">Skip</button></div></div>`).join('')}
+    <div class="note">The AI can get things wrong. Open the link and check the person is real before you write. You send every message yourself.</div>`; };
 const slDraftHtml = (q, label) => `<button class="btn2 full sec" data-a="slWrite" ${q.busy ? 'disabled' : ''}>${q.busy ? 'Writing…' : q.text ? '✍️ Write it again' : '✍️ ' + label}</button>
     ${q.text ? `<label class="f" style="margin-top:14px">Change anything you like, then copy it and send it yourself</label><textarea id="slT" rows="7">${esc(q.text)}</textarea><button class="btn2 full" style="margin-top:8px" data-a="slCopy">📋 Copy</button>` : ''}`;
 const slModalFn = () => { const q = S.sl; if (!q) return '';
+  if (q.mode === 'find') return slFindFn(q);
   if (q.mode === 'new') return `<div class="sh"><div><div class="wsub">Someone new</div><b>🤝 New contact</b></div><button class="btn" data-a="closeModal">Close</button></div>
     <div class="grid2"><div><label class="f">Name</label><input id="slN" value="${esc(q.name || '')}" placeholder="e.g. Sarah Lee" maxlength="60"></div><div><label class="f">Brokerage (optional)</label><input id="slC" value="${esc(q.co || '')}" placeholder="e.g. Royal LePage" maxlength="60"></div></div>
     <label class="f" style="margin-top:14px">Why them? (optional)</label><input id="slW" value="${esc(q.why || '')}" placeholder="e.g. just listed 12 Oak St with no floor plan" maxlength="300">
@@ -1900,7 +1932,8 @@ const slModalFn = () => { const q = S.sl; if (!q) return '';
     ${l.map(x => `<div class="wr"><button class="wnm" data-a="slOpen" data-v="${x.id}"><b>${esc(x.name)}</b><em>${esc([x.co, 'last contacted ' + slAgoTxt(x.last), x.done ? 'replied' : ''].filter(Boolean).join(' · '))}</em></button><span class="mu">›</span></div>`).join('') || '<div class="note" style="font-size:15px">Nobody yet.</div>'}`; };
 function slPeopleCard(){ const all_ = slPeople(), due = slDue();
   return `<div class="card"><div class="ch"><h3>🤝 People</h3><span class="mu">${all_.length ? `${all_.length} contacted` : ''}</span></div>
-    <div class="grid2"><button class="btn2" data-a="slNew">＋ New contact</button><button class="btn2" data-a="slCap">📸 Caption a photo</button></div>
+    <button class="btn2 full" data-a="slFindOpen">🔎 Find people to contact${((S.slFound || {}).people || []).length ? ` (${S.slFound.people.length} waiting)` : ''}</button>
+    <div class="grid2" style="margin-top:10px"><button class="btn2" data-a="slNew">＋ New contact</button><button class="btn2" data-a="slCap">📸 Caption a photo</button></div>
     ${due.length ? `<div class="wsec">Follow up now</div>${due.slice(0, 5).map(x => `<div class="wr"><button class="wnm" data-a="slOpen" data-v="${x.id}"><b>${esc(x.name)}</b><em>${esc([x.co, 'contacted ' + slAgoTxt(x.last)].filter(Boolean).join(' · '))}</em></button><button class="lnk" data-a="slOpen" data-v="${x.id}">Follow up</button></div>`).join('')}${due.length > 5 ? `<div class="note">+ ${due.length - 5} more waiting</div>` : ''}`
       : `<div class="note">${all_.length ? `Nobody to follow up with right now. People show up here ${FU_DAYS} days after you contact them.` : `Add each person you contact. The AI drafts the message, and ${FU_DAYS} days later they show up here for a follow-up.`}</div>`}
     ${all_.length ? `<div style="text-align:center;margin-top:10px"><button class="lnk" data-a="slAll">See everyone</button></div>` : ''}</div>`; }
@@ -3655,9 +3688,13 @@ const A = {
   slAll: () => { S.sl = {mode:'all'}; openModal('sl'); },
   slOpen: a => { const x = slPeople().find(q => q.id === a.dataset.v); if (!x) return; S.sl = {...x, mode:'fu', text:''}; openModal('sl'); },
   slWrite: () => slWrite(),
+  slFindOpen: () => { S.sl = {mode:'find', area:salesArea()}; openModal('sl'); },
+  slFind: () => slFind(),
+  slUse: a => { const x = ((S.slFound || {}).people || [])[+a.dataset.v]; if (!x) return; S.sl = {mode:'new', name:x.name, co:x.co, why:x.why, text:'', found:x.name}; renderModal(); },
+  slSkip: a => { const l = ((S.slFound || {}).people || []).slice(); l.splice(+a.dataset.v, 1); S.slFound = {people:l}; render(); renderModal(); },
   slCopy: async () => { slGrab(); const txt = (S.sl || {}).text || ''; try { await navigator.clipboard.writeText(txt); toast('Copied ✓ Now paste it and send it.'); } catch(e) { const el = $('#slT'); if (el) { el.focus(); el.select(); } toast('Press and hold the text to copy it.'); } },
   slSent: () => { slGrab(); const q = S.sl, name = String(q.name || '').trim(); if (!name) return toast('Type their name first.'); const t = today();
-    slSave([...slPeople(), {id:uid36(), name, co:String(q.co || '').trim(), why:String(q.why || '').trim(), first:t, last:t, n:1}]); slTick(['c1','c2','c3']); S.sl = null; closeModal(); toast(`${name} saved ✓`); },
+    slSave([...slPeople(), {id:uid36(), name, co:String(q.co || '').trim(), why:String(q.why || '').trim(), first:t, last:t, n:1}]); slTick(['c1','c2','c3']); if (q.found && S.slFound) S.slFound = {people:S.slFound.people.filter(x => x.name !== q.found)}; S.sl = null; closeModal(); toast(`${name} saved ✓`); },
   slFollowed: () => { const q = S.sl, t = today(); slSave(slPeople().map(x => x.id === q.id ? {...x, last:t, n:(x.n || 1) + 1} : x)); slTick(['f']); S.sl = null; closeModal(); toast('Follow-up logged ✓'); },
   slDone: () => { const q = S.sl; slSave(slPeople().map(x => x.id === q.id ? {...x, done:!x.done} : x)); S.sl = null; closeModal(); },
   slRemove: a => { if (!armDelete(a, 'Tap again')) return; const q = S.sl; slSave(slPeople().filter(x => x.id !== q.id)); S.sl = null; closeModal(); },
