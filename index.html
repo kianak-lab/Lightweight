@@ -1815,13 +1815,13 @@ function suppProtOnce(){
   put('settings', {...st, kind:'settings', supps:[...list, {id:uid36(), name:'Protein powder', dose:'1 scoop', p:32, cal:130}], mig_supp2:true});
 }
 /* ---------- Sales: a daily tick list you can add to and edit (starts as 3 new contacts, 1 follow-up, 1 post). Shown only when switched on in settings ---------- */
-const SALES = [['c1','New contact 1','A broker or agent who hasn’t used FloorPlanGuy'],['c2','New contact 2','A broker or agent who hasn’t used FloorPlanGuy'],['c3','New contact 3','A broker or agent who hasn’t used FloorPlanGuy'],['f','Follow up with 1 person','Someone you already reached out to'],['p','Post 1 job photo or video','From a job you’ve done']];
+const SALES = [['c1','New contact 1','Someone who hasn’t heard from you yet'],['c2','New contact 2','Someone who hasn’t heard from you yet'],['c3','New contact 3','Someone who hasn’t heard from you yet'],['f','Follow up with 1 person','Someone you already reached out to'],['p','Post 1 job photo or video','From a job you’ve done']];
 /* remembered on the phone so the bottom menu is right the moment the app opens, before saved data arrives */
 let salesSeen = null; try { salesSeen = localStorage.getItem('lw-sales'); } catch(e) {}
 const salesOn = () => { const st = S.docs.get('settings'); if (!st) return salesSeen === '1'; const v = st.sales ? '1' : '0'; if (v !== salesSeen) { salesSeen = v; try { localStorage.setItem('lw-sales', v); } catch(e) {} } return v === '1'; };
 const salesList = () => { const l = (S.docs.get('settings') || {}).salesList; return Array.isArray(l) ? l.filter(x => x && x.id && x.name) : SALES.map(([id, name, sub]) => ({id, name, sub})); };
 const salesOf = d => { const l = salesList(); return ((S.docs.get('d_' + d) || {}).sales || []).filter(id => l.some(x => x.id === id)); };
-const salesSaveList = l => { const st = settings(), ab = $('#slAbout'); put('settings', {...st, kind:'settings', salesList:l, ...(ab && ab.value.trim() ? {salesAbout:ab.value.trim().slice(0, 600)} : {})}); };
+const salesSaveList = l => { const st = settings(), ab = $('#slAbout'); put('settings', {...st, kind:'settings', salesList:l, ...(ab && ab.value.trim() ? {[BIZ[salesBiz()].key]:ab.value.trim().slice(0, 600)} : {})}); };
 /* the edit sheet: read what is typed in each box so nothing is lost when a row is added or removed */
 function salesTyped(){ const cur = salesList(); return [...document.querySelectorAll('#modal input[data-sid]')].map(i => { const o = cur.find(x => x.id === i.dataset.sid) || {id:i.dataset.sid}, name = i.value.trim().slice(0, 60); return !name ? o : name === o.name ? o : {id:o.id, name}; }).filter(x => x.name); }
 function salesToggle(id, d){ const x = dayDoc(d), cur = new Set(salesOf(d)); cur.has(id) ? cur.delete(id) : cur.add(id); x.sales = salesList().map(q => q.id).filter(k => cur.has(k)); x.salesN = salesList().length; put('d_' + d, x); }
@@ -1836,12 +1836,22 @@ function salesOnce(){
 /* ---------- Sales helper: who you've contacted, when to follow up, and AI drafts (first message, follow-up, photo caption). You always send it yourself. ---------- */
 const SALES_ABOUT = 'I’m Kian, the FloorPlanGuy. I measure homes and draw floor plans for real estate listings in York Region and the GTA. 2,500+ homes measured. 11 years as a licensed realtor and 20+ years in renovation.';
 const FU_DAYS = 3;
-const salesAbout = () => String((S.docs.get('settings') || {}).salesAbout || SALES_ABOUT).slice(0, 600);
+const SALES_ABOUT_FLEX = 'I’m Kian from Flex Reno, a renovation contractor in York Region with 20+ years in the field. We build basement apartments, home additions, second-storey additions, garden suites and other accessory units.';
+/* the Sales tab works for two businesses; the switch at the top of People picks which one the AI finds, writes and lists for */
+const BIZ = {
+  fpg:{name:'FloorPlanGuy', key:'salesAbout', about:SALES_ABOUT, to:'a real estate agent or broker', ask:'like trying the sender on their next listing', coLbl:'Brokerage (optional)', coPh:'e.g. Royal LePage', whyPh:'e.g. just listed 12 Oak St with no floor plan', findBtn:'Find 3 agents with new listings'},
+  flex:{name:'Flex Reno', key:'salesAboutFlex', about:SALES_ABOUT_FLEX, to:'someone who could send work to, or hire, a renovation contractor (the “why them” line says who they are)', ask:'like a quick call, or keeping the sender in mind for the next client who needs a builder; if they publicly asked for quotes, offer to come and look at the job', coLbl:'What they do (optional)', coPh:'e.g. garden suite designer', whyPh:'e.g. draws garden suites in Newmarket', findBtn:'Find 3 leads'}};
+const bizOf = x => x && x.biz === 'flex' ? 'flex' : 'fpg';
+const salesBiz = () => (S.docs.get('settings') || {}).salesBiz === 'flex' ? 'flex' : 'fpg';
+const salesAbout = (b = salesBiz()) => String((S.docs.get('settings') || {})[BIZ[b].key] || BIZ[b].about).slice(0, 600);
+const slMine = () => slPeople().filter(x => bizOf(x) === salesBiz());
+const slFoundL = (b = salesBiz()) => ((S.slFound || {})[b] || []);
+const slFoundSet = (l, b = salesBiz()) => { S.slFound = {...(S.slFound || {}), [b]:l}; };
 const slPeople = () => ((S.docs.get('salesbook') || {}).people || []).filter(x => x && x.id && x.name);
 const slSave = l => put('salesbook', {kind:'salesbook', people:l});
 const slAgo = d => Math.max(0, Math.round((parseYmd(today()) - parseYmd(d)) / 864e5));
 const slAgoTxt = d => { const n = slAgo(d); return n === 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`; };
-const slDue = () => slPeople().filter(x => !x.done && slAgo(x.last) >= FU_DAYS).sort((a, b) => a.last < b.last ? -1 : 1);
+const slDue = () => slMine().filter(x => !x.done && slAgo(x.last) >= FU_DAYS).sort((a, b) => a.last < b.last ? -1 : 1);
 /* tick the first unticked item from these ids on today's list, if it is still on the list */
 function slTick(ids){ const t = today(), l = salesList(), got = salesOf(t), id = ids.find(k => l.some(x => x.id === k) && !got.includes(k)); if (id) salesToggle(id, t); }
 function slGrab(){ const q = S.sl; if (!q) return; const v = id => { const el = $('#' + id); return el ? el.value : null; };
@@ -1851,21 +1861,21 @@ async function slWrite(){
   if (!S.sample) return toast('The AI needs a connection. Try again when you’re online.');
   if (q.mode === 'new' && !String(q.name || '').trim()) return toast('Type their name first.');
   if (q.mode === 'cap' && !q.blob) return toast('Pick a photo first.');
-  const who = `${String(q.name || '').trim()}${String(q.co || '').trim() ? ' at ' + String(q.co).trim() : ''}`, rules = 'Plain, friendly words from one working professional to another. No hype, no emojis, no “I hope this finds you well”. Never invent facts about them, their listings or the sender. Sign off with the sender’s first name.';
-  const prompt = q.mode === 'new' ? `Write a short first-contact message to a real estate agent or broker. The sender will send it personally, one-to-one (text, email or direct message).
-About the sender: ${salesAbout()}
+  const who = `${String(q.name || '').trim()}${String(q.co || '').trim() ? (bizOf(q) === 'flex' ? ' (' + String(q.co).trim() + ')' : ' at ' + String(q.co).trim()) : ''}`, B = BIZ[bizOf(q)], rules = 'Plain, friendly words from one working professional to another. No hype, no emojis, no “I hope this finds you well”. Never invent facts about them, their listings or the sender. Sign off with the sender’s first name.';
+  const prompt = q.mode === 'new' ? `Write a short first-contact message to ${B.to}. The sender will send it personally, one-to-one (text, email or direct message).
+About the sender: ${salesAbout(bizOf(q))}
 Who it is to: ${who}.
 Why them, or what the sender noticed: ${String(q.why || '').trim() || 'nothing specific given'}.
-50 to 80 words. Open with their first name. If a reason was given, mention it. One clear, low-pressure ask, like trying the sender on their next listing. ${rules}
+50 to 80 words. Open with their first name. If a reason was given, mention it. One clear, low-pressure ask, ${B.ask}. ${rules}
 Reply with JSON only, exactly: {"text":"the message"}`
-  : q.mode === 'fu' ? `Write a short follow-up message to a real estate agent or broker who has not replied yet. The sender will send it personally, one-to-one.
-About the sender: ${salesAbout()}
+  : q.mode === 'fu' ? `Write a short follow-up message to ${B.to}, who has not replied yet. The sender will send it personally, one-to-one.
+About the sender: ${salesAbout(bizOf(q))}
 Who it is to: ${who}. First contacted ${slAgoTxt(q.first)}, last contacted ${slAgoTxt(q.last)}, contacted ${q.n || 1} time(s) so far.
 What the first message was about: ${String(q.why || '').trim() || 'a general introduction'}.
 30 to 50 words. Open with their first name. No guilt, no “just checking in” and no “bumping this”. Offer one easy next step. ${rules}
 Reply with JSON only, exactly: {"text":"the message"}`
   : `Write a caption for this job photo, to post on Instagram or Facebook for the sender’s business.
-About the sender: ${salesAbout()}
+About the sender: ${salesAbout(bizOf(q))}
 What the sender says about the photo: ${String(q.why || '').trim() || 'nothing given, go by what you can see'}.
 2 to 4 short lines in plain words: what the job was and what was done. Do not invent details you cannot see and were not told. End with a light invitation to message. Then a blank line and 5 to 8 fitting hashtags, a few of them local to the sender’s area. No hype.
 Reply with JSON only, exactly: {"text":"the caption with hashtags"}`;
@@ -1883,24 +1893,32 @@ async function slFind(){
   const q = S.sl; if (!q || q.busy) return; const el = $('#slA'), area = String(el ? el.value : q.area || '').trim().slice(0, 120) || salesArea(); q.area = area;
   if (!S.sample) return toast('The AI needs a connection. Try again when you’re online.');
   if (area !== salesArea()) { const st = settings(); put('settings', {...st, kind:'settings', salesArea:area}); }
-  const skip = [...slPeople().map(x => x.name), ...((S.slFound || {}).people || []).map(x => x.name)].slice(-150).join('; ') || 'nobody yet';
-  const prompt = `Use web search to find up to 3 real estate agents who have put a home up for sale in the last few days in or near: ${area}. They are prospects for a local floor plan measuring service.
-Only include a person you actually found in the search results, on a listing or a brokerage page. Never invent or guess a name, brokerage, address or web address. Fewer than 3 is fine, and none is fine.
-Skip anyone on this list, they have been contacted or found already: ${skip}.
+  const biz = salesBiz(), skip = [...slPeople().map(x => x.name), ...slFoundL(biz).map(x => x.name)].slice(-150).join('; ') || 'nobody yet';
+  const tail = `Only include someone you actually found in the search results. Never invent or guess a name, a business, an address or a web address. Fewer than 3 is fine, and none is fine.
+Skip anyone on this list, they have been contacted or found already: ${skip}.`;
+  const prompt = biz === 'flex' ? `Use web search to find up to 3 leads for a renovation contractor in or near: ${area}. The contractor builds basement apartments (legal second suites), home additions, second-storey additions, garden suites and other accessory dwelling units (ADUs).
+Two kinds of lead count:
+1. A business or professional who meets these clients first and could refer them to a builder or hire one: for example a designer, architect or drafting firm that draws garden suites, additions or second suites; a real estate agent or investor group focused on adding rental units to houses; a mortgage broker who finances secondary suites.
+2. A public post from the last few weeks where someone is openly asking for a contractor or for quotes on one of these jobs.
+Do not use building permit records, planning or variance notices, property records or anything else that points to a private homeowner who has not publicly asked to be contacted. Never give a private home address.
+${tail}
+Reply with JSON only, exactly: {"people":[{"name":"the person's or business's name","brokerage":"what they do, in a few words","why":"one short line the sender could mention, like the kind of project they do or what they asked for","source":"the web address of the page you found them on"}]}`
+  : `Use web search to find up to 3 real estate agents who have put a home up for sale in the last few days in or near: ${area}. They are prospects for a local floor plan measuring service.
+${tail}
 Reply with JSON only, exactly: {"people":[{"name":"the agent's full name","brokerage":"their brokerage","why":"one short line the sender could mention, like the street or area of the new listing","source":"the web address of the page you found them on"}]}`;
   q.busy = true; q.err = ''; renderModal();
   try { const r = await S.sample.json(prompt, {modelTier:'default', cache:false, search:true});
     const cut = (v, n) => String(v || '').trim().slice(0, n);
     const got = (Array.isArray(r && r.people) ? r.people : []).map(x => ({name:cut(x && x.name, 60), co:cut(x && x.brokerage, 60), why:cut(x && x.why, 300), src:/^https?:\/\/\S+$/i.test(cut(x && x.source, 500)) ? cut(x.source, 500) : ''})).filter(x => x.name).slice(0, 3);
-    S.slFound = {people:[...((S.slFound || {}).people || []), ...got]};
+    slFoundSet([...slFoundL(biz), ...got], biz);
     if (!got.length) q.err = 'Nobody new turned up this time. Try a different town, or try again later.';
   } catch(e) { q.err = 'Couldn’t search right now: ' + String((e && e.message) || 'error').slice(0, 160); }
   q.busy = false; if (S.sl === q) renderModal(); else if (!q.err) toast('Search finished. Open Find people to see who turned up.', 4000);
 }
-const slFindFn = q => { const l = (S.slFound || {}).people || [];
-  return `<div class="sh"><div><div class="wsub">Looked up on the internet</div><b>🔎 Find people to contact</b></div><button class="btn" data-a="closeModal">Close</button></div>
+const slFindFn = q => { const l = slFoundL(), B = BIZ[salesBiz()];
+  return `<div class="sh"><div><div class="wsub">${B.name} · looked up on the internet</div><b>🔎 Find people to contact</b></div><button class="btn" data-a="closeModal">Close</button></div>
     <label class="f">Where?</label><input id="slA" value="${esc(q.area || salesArea())}" placeholder="e.g. Newmarket and Aurora, Ontario" maxlength="120">
-    <button class="btn2 full sec" data-a="slFind" ${q.busy ? 'disabled' : ''}>${q.busy ? 'Searching… this can take up to a minute' : l.length ? '🔎 Find 3 more' : '🔎 Find 3 agents with new listings'}</button>
+    <button class="btn2 full sec" data-a="slFind" ${q.busy ? 'disabled' : ''}>${q.busy ? 'Searching… this can take up to a minute' : l.length ? '🔎 Find 3 more' : '🔎 ' + B.findBtn}</button>
     ${q.err ? `<div class="note" style="color:#ff9f0a">${esc(q.err)}</div>` : ''}
     ${l.map((x, i) => `<div class="wr"><div class="wnm"><b>${esc(x.name)}</b><em>${esc([x.co, x.why].filter(Boolean).join(' · '))}</em>${x.src ? `<a href="${esc(x.src)}" target="_blank" rel="noopener" style="font-size:12.5px;color:#0a84ff">See where the AI found them</a>` : '<em>No link given. Look them up before you write.</em>'}</div>
       <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end"><button class="lnk" data-a="slUse" data-v="${i}">Write message</button><button class="lnk" data-a="slSkip" data-v="${i}">Skip</button></div></div>`).join('')}
@@ -1909,9 +1927,9 @@ const slDraftHtml = (q, label) => `<button class="btn2 full sec" data-a="slWrite
     ${q.text ? `<label class="f" style="margin-top:14px">Change anything you like, then copy it and send it yourself</label><textarea id="slT" rows="7">${esc(q.text)}</textarea><button class="btn2 full" style="margin-top:8px" data-a="slCopy">📋 Copy</button>` : ''}`;
 const slModalFn = () => { const q = S.sl; if (!q) return '';
   if (q.mode === 'find') return slFindFn(q);
-  if (q.mode === 'new') return `<div class="sh"><div><div class="wsub">Someone new</div><b>🤝 New contact</b></div><button class="btn" data-a="closeModal">Close</button></div>
-    <div class="grid2"><div><label class="f">Name</label><input id="slN" value="${esc(q.name || '')}" placeholder="e.g. Sarah Lee" maxlength="60"></div><div><label class="f">Brokerage (optional)</label><input id="slC" value="${esc(q.co || '')}" placeholder="e.g. Royal LePage" maxlength="60"></div></div>
-    <label class="f" style="margin-top:14px">Why them? (optional)</label><input id="slW" value="${esc(q.why || '')}" placeholder="e.g. just listed 12 Oak St with no floor plan" maxlength="300">
+  if (q.mode === 'new') return `<div class="sh"><div><div class="wsub">${BIZ[bizOf(q)].name} · someone new</div><b>🤝 New contact</b></div><button class="btn" data-a="closeModal">Close</button></div>
+    <div class="grid2"><div><label class="f">Name</label><input id="slN" value="${esc(q.name || '')}" placeholder="e.g. Sarah Lee" maxlength="60"></div><div><label class="f">${BIZ[bizOf(q)].coLbl}</label><input id="slC" value="${esc(q.co || '')}" placeholder="${BIZ[bizOf(q)].coPh}" maxlength="60"></div></div>
+    <label class="f" style="margin-top:14px">Why them? (optional)</label><input id="slW" value="${esc(q.why || '')}" placeholder="${BIZ[bizOf(q)].whyPh}" maxlength="300">
     ${slDraftHtml(q, 'Write my message')}
     <button class="btn full sec" data-a="slSent">I sent it ✓ Save</button>
     <div class="note">The AI only writes the draft. You find the person and you send it.</div>`;
@@ -1927,12 +1945,13 @@ const slModalFn = () => { const q = S.sl; if (!q) return '';
     <label class="f" style="margin-top:14px">What’s the job? (optional)</label><input id="slW" value="${esc(q.why || '')}" placeholder="e.g. basement bathroom in Newmarket, 2 weeks" maxlength="300">
     ${slDraftHtml(q, 'Write the caption')}
     <button class="btn full sec" data-a="slPosted">I posted it ✓</button>`;
-  const l = slPeople().slice().sort((a, b) => a.last < b.last ? 1 : -1);
-  return `<div class="sh"><div><div class="wsub">${l.length} ${l.length === 1 ? 'person' : 'people'}</div><b>🤝 Everyone I’ve contacted</b></div><button class="btn" data-a="closeModal">Close</button></div>
+  const l = slMine().slice().sort((a, b) => a.last < b.last ? 1 : -1);
+  return `<div class="sh"><div><div class="wsub">${l.length} ${l.length === 1 ? 'person' : 'people'}</div><b>🤝 ${BIZ[salesBiz()].name} contacts</b></div><button class="btn" data-a="closeModal">Close</button></div>
     ${l.map(x => `<div class="wr"><button class="wnm" data-a="slOpen" data-v="${x.id}"><b>${esc(x.name)}</b><em>${esc([x.co, 'last contacted ' + slAgoTxt(x.last), x.done ? 'replied' : ''].filter(Boolean).join(' · '))}</em></button><span class="mu">›</span></div>`).join('') || '<div class="note" style="font-size:15px">Nobody yet.</div>'}`; };
-function slPeopleCard(){ const all_ = slPeople(), due = slDue();
+function slPeopleCard(){ const all_ = slMine(), due = slDue(), bz = salesBiz(), on = 'border-color:#9acd10;background:rgba(198,244,50,.2);font-weight:700';
   return `<div class="card"><div class="ch"><h3>🤝 People</h3><span class="mu">${all_.length ? `${all_.length} contacted` : ''}</span></div>
-    <button class="btn2 full" data-a="slFindOpen">🔎 Find people to contact${((S.slFound || {}).people || []).length ? ` (${S.slFound.people.length} waiting)` : ''}</button>
+    <div class="grid2" style="margin-bottom:10px">${Object.keys(BIZ).map(k => `<button class="btn2" data-a="salesBizSet" data-v="${k}" style="${k === bz ? on : ''}">${BIZ[k].name}</button>`).join('')}</div>
+    <button class="btn2 full" data-a="slFindOpen">🔎 Find people to contact${slFoundL().length ? ` (${slFoundL().length} waiting)` : ''}</button>
     <div class="grid2" style="margin-top:10px"><button class="btn2" data-a="slNew">＋ New contact</button><button class="btn2" data-a="slCap">📸 Caption a photo</button></div>
     ${due.length ? `<div class="wsec">Follow up now</div>${due.slice(0, 5).map(x => `<div class="wr"><button class="wnm" data-a="slOpen" data-v="${x.id}"><b>${esc(x.name)}</b><em>${esc([x.co, 'contacted ' + slAgoTxt(x.last)].filter(Boolean).join(' · '))}</em></button><button class="lnk" data-a="slOpen" data-v="${x.id}">Follow up</button></div>`).join('')}${due.length > 5 ? `<div class="note">+ ${due.length - 5} more waiting</div>` : ''}`
       : `<div class="note">${all_.length ? `Nobody to follow up with right now. People show up here ${FU_DAYS} days after you contact them.` : `Add each person you contact. The AI drafts the message, and ${FU_DAYS} days later they show up here for a follow-up.`}</div>`}
@@ -1959,7 +1978,7 @@ const salesEditFn = () => { const list = salesList();
     <input id="slNew" placeholder="e.g. Call 1 past client" maxlength="60">
     <button class="btn2 full sec" data-a="salesAdd">Add to my list</button>
     <div class="note">Tap a name to change it, then Save. Days you already ticked stay ticked.</div>
-    <div class="wsec">About me</div>
+    <div class="wsec">About me (${BIZ[salesBiz()].name})</div>
     <textarea id="slAbout" rows="4" maxlength="600">${esc(salesAbout())}</textarea>
     <div class="note">The AI writes your messages and captions from this. Keep it true and short.</div>`; };
 /* Progress: one row of squares per supplement, last 4 weeks, newest on the right */
@@ -3683,18 +3702,19 @@ const A = {
   supps: () => openModal('supps'),
   salesTick: a => { const id = a.dataset.v, was = salesOf(S.date).includes(id); salesToggle(id, S.date); if (!was && salesOf(S.date).length === salesList().length) toast('Sales done for today ✓'); render(); },
   salesEdit: () => openModal('salesEdit'),
-  slNew: () => { S.sl = {mode:'new', name:'', co:'', why:'', text:''}; openModal('sl'); },
-  slCap: () => { S.sl = {mode:'cap', why:'', text:''}; openModal('sl'); },
+  salesBizSet: a => { const st = settings(), v = a.dataset.v === 'flex' ? 'flex' : 'fpg'; if (v !== salesBiz()) put('settings', {...st, kind:'settings', salesBiz:v}); render(); },
+  slNew: () => { S.sl = {mode:'new', biz:salesBiz(), name:'', co:'', why:'', text:''}; openModal('sl'); },
+  slCap: () => { S.sl = {mode:'cap', biz:salesBiz(), why:'', text:''}; openModal('sl'); },
   slAll: () => { S.sl = {mode:'all'}; openModal('sl'); },
-  slOpen: a => { const x = slPeople().find(q => q.id === a.dataset.v); if (!x) return; S.sl = {...x, mode:'fu', text:''}; openModal('sl'); },
+  slOpen: a => { const x = slPeople().find(q => q.id === a.dataset.v); if (!x) return; S.sl = {...x, biz:bizOf(x), mode:'fu', text:''}; openModal('sl'); },
   slWrite: () => slWrite(),
   slFindOpen: () => { S.sl = {mode:'find', area:salesArea()}; openModal('sl'); },
   slFind: () => slFind(),
-  slUse: a => { const x = ((S.slFound || {}).people || [])[+a.dataset.v]; if (!x) return; S.sl = {mode:'new', name:x.name, co:x.co, why:x.why, text:'', found:x.name}; renderModal(); },
-  slSkip: a => { const l = ((S.slFound || {}).people || []).slice(); l.splice(+a.dataset.v, 1); S.slFound = {people:l}; render(); renderModal(); },
+  slUse: a => { const x = slFoundL()[+a.dataset.v]; if (!x) return; S.sl = {mode:'new', biz:salesBiz(), name:x.name, co:x.co, why:x.why, text:'', found:x.name}; renderModal(); },
+  slSkip: a => { const l = slFoundL().slice(); l.splice(+a.dataset.v, 1); slFoundSet(l); render(); renderModal(); },
   slCopy: async () => { slGrab(); const txt = (S.sl || {}).text || ''; try { await navigator.clipboard.writeText(txt); toast('Copied ✓ Now paste it and send it.'); } catch(e) { const el = $('#slT'); if (el) { el.focus(); el.select(); } toast('Press and hold the text to copy it.'); } },
   slSent: () => { slGrab(); const q = S.sl, name = String(q.name || '').trim(); if (!name) return toast('Type their name first.'); const t = today();
-    slSave([...slPeople(), {id:uid36(), name, co:String(q.co || '').trim(), why:String(q.why || '').trim(), first:t, last:t, n:1}]); slTick(['c1','c2','c3']); if (q.found && S.slFound) S.slFound = {people:S.slFound.people.filter(x => x.name !== q.found)}; S.sl = null; closeModal(); toast(`${name} saved ✓`); },
+    slSave([...slPeople(), {id:uid36(), name, co:String(q.co || '').trim(), why:String(q.why || '').trim(), first:t, last:t, n:1, ...(bizOf(q) === 'flex' ? {biz:'flex'} : {})}]); slTick(['c1','c2','c3']); if (q.found) slFoundSet(slFoundL(bizOf(q)).filter(x => x.name !== q.found), bizOf(q)); S.sl = null; closeModal(); toast(`${name} saved ✓`); },
   slFollowed: () => { const q = S.sl, t = today(); slSave(slPeople().map(x => x.id === q.id ? {...x, last:t, n:(x.n || 1) + 1} : x)); slTick(['f']); S.sl = null; closeModal(); toast('Follow-up logged ✓'); },
   slDone: () => { const q = S.sl; slSave(slPeople().map(x => x.id === q.id ? {...x, done:!x.done} : x)); S.sl = null; closeModal(); },
   slRemove: a => { if (!armDelete(a, 'Tap again')) return; const q = S.sl; slSave(slPeople().filter(x => x.id !== q.id)); S.sl = null; closeModal(); },
